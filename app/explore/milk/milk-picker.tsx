@@ -1,0 +1,54 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import OptionCircles from "../option-circles";
+import { MILK_OPTIONS } from "@/lib/milk";
+import { loadMilkPreference, saveMilkPreference } from "@/lib/storage";
+import type { MilkPreferenceId } from "@/lib/types";
+
+export default function MilkPicker() {
+  const router = useRouter();
+  const [selected, setSelected] = useState<MilkPreferenceId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelected(loadMilkPreference());
+  }, []);
+
+  function handleNext() {
+    if (!selected) {
+      setError("pick one");
+      return;
+    }
+
+    saveMilkPreference(selected);
+    router.push("/explore/adventure");
+  }
+
+  return (
+    <>
+      <OptionCircles
+        legend="u like milk or nah?"
+        options={MILK_OPTIONS}
+        selected={selected}
+        onSelect={(id) => {
+          setSelected(id);
+          setError(null);
+        }}
+      />
+      {error ? (
+        <p className="mt-6 text-sm text-terracotta" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={handleNext}
+        className="mt-8 cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+      >
+        next
+      </button>
+    </>
+  );
+}

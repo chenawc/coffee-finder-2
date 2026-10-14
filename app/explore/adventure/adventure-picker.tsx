@@ -1,0 +1,54 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import OptionCircles from "../option-circles";
+import { ADVENTURE_OPTIONS } from "@/lib/adventure";
+import { loadAdventure, saveAdventure } from "@/lib/storage";
+import type { AdventureId } from "@/lib/types";
+
+export default function AdventurePicker() {
+  const router = useRouter();
+  const [selected, setSelected] = useState<AdventureId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelected(loadAdventure());
+  }, []);
+
+  function handleNext() {
+    if (!selected) {
+      setError("pick one");
+      return;
+    }
+
+    saveAdventure(selected);
+    router.push("/explore/matching");
+  }
+
+  return (
+    <>
+      <OptionCircles
+        legend="how adventurous are you feeling?"
+        options={ADVENTURE_OPTIONS}
+        selected={selected}
+        onSelect={(id) => {
+          setSelected(id);
+          setError(null);
+        }}
+      />
+      {error ? (
+        <p className="mt-6 text-sm text-terracotta" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button
+        type="button"
+        onClick={handleNext}
+        className="mt-8 cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+      >
+        next
+      </button>
+    </>
+  );
+}
