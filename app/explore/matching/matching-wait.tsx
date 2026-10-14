@@ -8,6 +8,8 @@ import {
   MATCH_PROGRESS_STEPS,
   matchProgressPercent,
 } from "@/lib/match-progress";
+import { isAllowedCity } from "@/lib/allowed-cities";
+import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
 import {
   loadCity,
   loadTasteProfile,
@@ -50,7 +52,11 @@ export default function MatchingWait() {
       const city = loadCity();
       const profile = loadTasteProfile();
       if (!city || !profile) {
-        setError("we lost ur answers. wanna start over?");
+        setError(PUBLIC_ERRORS.lostAnswers);
+        return;
+      }
+      if (!isAllowedCity(city)) {
+        setError(PUBLIC_ERRORS.cityUnavailable);
         return;
       }
 
@@ -65,11 +71,11 @@ export default function MatchingWait() {
 
         if (!contentType.includes("ndjson")) {
           const data = (await response.json()) as { error?: string };
-          throw new Error(data.error || "could not match this taste");
+          throw new Error(data.error || PUBLIC_ERRORS.generic);
         }
 
         if (!response.body) {
-          throw new Error("could not match this taste");
+          throw new Error(PUBLIC_ERRORS.generic);
         }
 
         const reader = response.body.getReader();
@@ -100,7 +106,7 @@ export default function MatchingWait() {
               });
             } else if (event.type === "done") {
               if (!event.match || !event.recommendations?.length) {
-                throw new Error("could not match this taste");
+                throw new Error(PUBLIC_ERRORS.generic);
               }
               setProgress({ percent: 100, label: "found some good bags" });
               saveTasteMatch(event.match);
@@ -110,7 +116,7 @@ export default function MatchingWait() {
               router.push("/explore/taste");
               break;
             } else if (event.type === "error") {
-              throw new Error(event.error || "could not match this taste");
+              throw new Error(event.error || PUBLIC_ERRORS.generic);
             }
           }
 
@@ -120,19 +126,13 @@ export default function MatchingWait() {
         }
 
         if (!finished) {
-          throw new Error("could not match this taste");
+          throw new Error(PUBLIC_ERRORS.generic);
         }
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === "AbortError") {
           return;
         }
-        setError(
-          cause instanceof TypeError
-            ? `[browser] /api/match ${cause.message}`
-            : cause instanceof Error
-              ? cause.message
-              : "the bunny got lost. try again?",
-        );
+        setError(toPublicError(cause));
       }
     }
 
@@ -156,10 +156,7 @@ export default function MatchingWait() {
       </h1>
       {error ? (
         <div className="mt-8 flex flex-col items-center gap-4">
-          <p
-            className="w-full whitespace-pre-wrap text-left font-mono text-xs leading-relaxed text-terracotta"
-            role="alert"
-          >
+          <p className="max-w-sm text-base leading-relaxed text-terracotta" role="alert">
             {error}
           </p>
           <Link

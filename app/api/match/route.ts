@@ -1,5 +1,8 @@
+import { isAllowedCity } from "@/lib/allowed-cities";
 import { completeMatch } from "@/lib/complete-match";
+import { clientIp, consumeMatchSlot } from "@/lib/match-limit";
 import { MATCH_PROGRESS_STEPS } from "@/lib/match-progress";
+import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
 import type { City, TasteProfile } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -46,13 +49,25 @@ function isTasteProfile(value: unknown): value is TasteProfile {
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
-    return Response.json({ error: "missing taste profile" }, { status: 400 });
+    return Response.json({ error: PUBLIC_ERRORS.lostAnswers }, { status: 400 });
   }
 
   const { city, profile } = body as { city?: unknown; profile?: unknown };
 
   if (!isCity(city) || !isTasteProfile(profile)) {
-    return Response.json({ error: "missing taste profile" }, { status: 400 });
+    return Response.json({ error: PUBLIC_ERRORS.lostAnswers }, { status: 400 });
+  }
+
+  if (!isAllowedCity(city)) {
+    return Response.json(
+      { error: PUBLIC_ERRORS.cityUnavailable },
+      { status: 403 },
+    );
+  }
+
+  const limit = await consumeMatchSlot(clientIp(request));
+  if (limit === "limited") {
+    return Response.json({ error: PUBLIC_ERRORS.dailyLimit }, { status: 429 });
   }
 
   const encoder = new TextEncoder();
@@ -83,9 +98,8 @@ export async function POST(request: Request) {
         });
         send({ type: "done", ...result });
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "could not match this taste";
-        send({ type: "error", error: message });
+        console.error("[match]", error);
+        send({ type: "error", error: toPublicError(error) });
       } finally {
         controller.close();
       }

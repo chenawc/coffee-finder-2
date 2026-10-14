@@ -2,6 +2,8 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isAllowedCity } from "@/lib/allowed-cities";
+import { PUBLIC_ERRORS } from "@/lib/public-error";
 import { loadCity, saveCity } from "@/lib/storage";
 import type { City, CitySearchResponse } from "@/lib/types";
 
@@ -85,7 +87,7 @@ export default function CityForm() {
     setQuery(city.label);
     setSuggestions([]);
     setOpen(false);
-    setError(null);
+    setError(isAllowedCity(city) ? null : PUBLIC_ERRORS.cityUnavailable);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -93,6 +95,11 @@ export default function CityForm() {
     if (!selected) {
       setError("pick a city from the list");
       setOpen(suggestions.length > 0);
+      return;
+    }
+
+    if (!isAllowedCity(selected)) {
+      setError(PUBLIC_ERRORS.cityUnavailable);
       return;
     }
 
@@ -207,7 +214,7 @@ export default function CityForm() {
         </p>
       ) : (
         <p className="mt-3 text-sm text-foreground/45">
-          pick a city from the suggestions
+          test version · los angeles, san francisco, denver, nyc
         </p>
       )}
 

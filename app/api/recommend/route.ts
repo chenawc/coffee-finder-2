@@ -1,3 +1,4 @@
+import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
 import { recommendCoffees } from "@/lib/recommend";
 import type { City, TasteMatch, TasteProfile } from "@/lib/types";
 
@@ -56,7 +57,7 @@ function isTasteMatch(value: unknown): value is TasteMatch {
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
-    return Response.json({ error: "missing quiz answers" }, { status: 400 });
+    return Response.json({ error: PUBLIC_ERRORS.lostAnswers }, { status: 400 });
   }
 
   const { city, profile, match } = body as {
@@ -66,15 +67,14 @@ export async function POST(request: Request) {
   };
 
   if (!isCity(city) || !isTasteProfile(profile) || !isTasteMatch(match)) {
-    return Response.json({ error: "missing quiz answers" }, { status: 400 });
+    return Response.json({ error: PUBLIC_ERRORS.lostAnswers }, { status: 400 });
   }
 
   try {
     const recommendations = await recommendCoffees({ city, profile, match });
     return Response.json({ recommendations });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "could not find bags";
-    return Response.json({ error: message }, { status: 502 });
+    console.error("[recommend]", error);
+    return Response.json({ error: toPublicError(error) }, { status: 502 });
   }
 }

@@ -10,7 +10,8 @@ import {
   writeMatchResult,
   type CachedMatchResult,
 } from "@/lib/match-cache";
-import { formatCause, logMatchSection, withDebug } from "@/lib/match-debug";
+import { formatCause, logMatchSection } from "@/lib/match-debug";
+import { PUBLIC_ERRORS } from "@/lib/public-error";
 import {
   MATCH_PROGRESS_STEPS,
   type MatchProgressId,
@@ -51,12 +52,8 @@ async function runLiveMatch({
     });
 
     if (candidates.length === 0) {
-      throw new Error(
-        withDebug(
-          "no bags popped up nearby. try another city?",
-          debug,
-        ),
-      );
+      console.error("[match debug]", debug.join("\n"));
+      throw new Error(PUBLIC_ERRORS.noBags);
     }
 
     const leftoverPool = leftoverRoasterCandidates(roasters, candidates);
@@ -92,11 +89,15 @@ async function runLiveMatch({
       localRoasters: await enrichLocalRoasterPicks(result.localRoasters, city),
     };
   } catch (cause) {
-    const message = formatCause(cause);
-    if (message.includes("[debug]")) {
-      throw cause instanceof Error ? cause : new Error(message);
+    console.error("[match]", formatCause(cause));
+    if (debug.length > 0) {
+      console.error("[match debug]", debug.join("\n"));
     }
-    throw new Error(withDebug(message, debug));
+    const message = formatCause(cause);
+    if (message === PUBLIC_ERRORS.noBags) {
+      throw new Error(PUBLIC_ERRORS.noBags);
+    }
+    throw new Error(PUBLIC_ERRORS.generic);
   }
 }
 

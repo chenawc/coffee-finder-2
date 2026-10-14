@@ -1,7 +1,14 @@
 import { PHOTON_TIMEOUT_MS } from "@/lib/geo";
 import type { City, CitySearchResponse } from "@/lib/types";
 
-const PLACE_TYPES = new Set(["city", "town", "village", "municipality"]);
+const PLACE_TYPES = new Set([
+  "city",
+  "town",
+  "village",
+  "municipality",
+  "borough",
+  "suburb",
+]);
 
 interface PhotonFeature {
   geometry?: {
