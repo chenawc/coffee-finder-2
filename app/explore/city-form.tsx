@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isAllowedCity } from "@/lib/allowed-cities";
+import { prefetchCityInventory } from "@/lib/prefetch-city";
 import { PUBLIC_ERRORS } from "@/lib/public-error";
 import { loadCity, saveCity } from "@/lib/storage";
 import type { City, CitySearchResponse } from "@/lib/types";
@@ -104,6 +105,7 @@ export default function CityForm() {
     }
 
     saveCity(selected);
+    prefetchCityInventory(selected);
     router.push("/explore/flavors");
   }
 

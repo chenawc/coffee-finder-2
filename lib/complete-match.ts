@@ -1,6 +1,6 @@
-import { matchAndPickWithGemini } from "@/lib/gemini-complete";
+import { pickBagsAndLeftoversWithGemini } from "@/lib/gemini-complete";
+import { matchTasteWithGemini } from "@/lib/gemini-match";
 import {
-  enrichLocalRoasterPicks,
   leftoverRoasterCandidates,
 } from "@/lib/local-roaster-picks";
 import {
@@ -19,10 +19,7 @@ import {
 import { findNearbyCoffeeOptions } from "@/lib/nearby-search";
 import { fillRoasterLocations } from "@/lib/roaster-location";
 import { loadOnce } from "@/lib/swr-cache";
-import type {
-  City,
-  TasteProfile,
-} from "@/lib/types";
+import type { City, TasteMatch, TasteProfile } from "@/lib/types";
 
 async function replayMatchProgress(
   onProgress?: (step: MatchProgressId) => void | Promise<void>,
@@ -36,20 +33,29 @@ async function runLiveMatch({
   city,
   profile,
   onProgress,
+  onMatch,
 }: {
   city: City;
   profile: TasteProfile;
   onProgress?: (step: MatchProgressId) => void | Promise<void>;
+  onMatch?: (match: TasteMatch) => void | Promise<void>;
 }): Promise<CachedMatchResult> {
   const debug: string[] = [];
 
   try {
-    const { roasters, candidates } = await findNearbyCoffeeOptions({
+    const tastePromise = matchTasteWithGemini(profile).then(async (match) => {
+      await onMatch?.(match);
+      return match;
+    });
+    const nearbyPromise = findNearbyCoffeeOptions({
       city,
       profile,
       debug,
       onProgress,
     });
+
+    const [match, nearby] = await Promise.all([tastePromise, nearbyPromise]);
+    const { roasters, candidates } = nearby;
 
     if (candidates.length === 0) {
       console.error("[match debug]", debug.join("\n"));
@@ -58,22 +64,23 @@ async function runLiveMatch({
 
     const leftoverPool = leftoverRoasterCandidates(roasters, candidates);
     await onProgress?.("taste");
-    const result = await matchAndPickWithGemini({
+    const picked = await pickBagsAndLeftoversWithGemini({
       city,
       profile,
+      match,
       candidates,
       localRoasters: roasters.map((roaster) => roaster.name),
       unmatchedLocal: leftoverPool,
     });
     logMatchSection(
       "gemini ranked bags (best match first)",
-      result.recommendations.map(
+      picked.recommendations.map(
         (pick) => `${pick.roasterName} — ${pick.productName}`,
       ),
     );
     logMatchSection(
       "gemini ranked leftover roasters (shops not in the top bags)",
-      result.localRoasters.map(
+      picked.localRoasters.map(
         (pick) =>
           `${pick.roasterName}${pick.location ? ` — ${pick.location}` : ""}`,
       ),
@@ -81,12 +88,12 @@ async function runLiveMatch({
 
     await onProgress?.("details");
     return {
-      match: result.match,
+      match,
       recommendations: await fillRoasterLocations(
-        result.recommendations,
+        picked.recommendations,
         city,
       ),
-      localRoasters: await enrichLocalRoasterPicks(result.localRoasters, city),
+      localRoasters: picked.localRoasters,
     };
   } catch (cause) {
     console.error("[match]", formatCause(cause));
@@ -119,10 +126,12 @@ export async function completeMatch({
   city,
   profile,
   onProgress,
+  onMatch,
 }: {
   city: City;
   profile: TasteProfile;
   onProgress?: (step: MatchProgressId) => void | Promise<void>;
+  onMatch?: (match: TasteMatch) => void | Promise<void>;
 }): Promise<CachedMatchResult> {
   const cached = await peekMatchResult(city, profile);
   if (cached.value) {
@@ -132,11 +141,12 @@ export async function completeMatch({
     if (cached.status === "stale") {
       refreshMatchResult(city, profile);
     }
+    await onMatch?.(cached.value.match);
     await replayMatchProgress(onProgress);
     return structuredClone(cached.value);
   }
 
-  const result = await runLiveMatch({ city, profile, onProgress });
+  const result = await runLiveMatch({ city, profile, onProgress, onMatch });
   await writeMatchResult(city, profile, result);
   logMatchSection(`match cache (${city.label})`, [
     `stored · ${profile.flavor}/${profile.brewMethod}/${profile.milk}/${profile.adventure}`,

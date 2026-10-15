@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { limitBagsPerRoaster } from "@/lib/bag-limits";
+import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
 import { tasteProfileTags } from "@/lib/profile-labels";
 import {
   loadCity,
@@ -161,77 +162,110 @@ export default function PicksView() {
   const [locals, setLocals] = useState<LocalRoasterRecommendation[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
+    const profile = loadTasteProfile();
+    setTags(profile ? tasteProfileTags(profile) : []);
+
     const saved = loadRecommendations();
     const limited = saved ? limitBagsPerRoaster(saved) : saved;
-    const profile = loadTasteProfile();
-    setRecs(limited);
-    setLocals(loadLocalRoasters() ?? []);
-    setTags(profile ? tasteProfileTags(profile) : []);
-    setReady(true);
-
-    if (!limited) {
-      return;
-    }
-
-    if (saved && limited.length !== saved.length) {
-      saveRecommendations(limited);
-    }
-
-    if (limited.every((rec) => rec.roasterLocation)) {
-      return;
-    }
-
-    const controller = new AbortController();
-
-    async function fillLocations(current: CoffeeRecommendation[]) {
-      try {
-        const response = await fetch("/api/roaster-locations", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            names: current.map((rec) => rec.roasterName),
-            city: loadCity(),
-          }),
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          return;
-        }
-        const data = (await response.json()) as {
-          locations?: Record<string, string | null>;
-        };
-        const locations = data.locations ?? {};
-        const updated = current.map((rec) => ({
-          ...rec,
-          roasterLocation:
-            rec.roasterLocation || locations[rec.roasterName] || null,
-        }));
-        saveRecommendations(updated);
-        setRecs(updated);
-      } catch (cause) {
-        if (cause instanceof DOMException && cause.name === "AbortError") {
-          return;
-        }
+    if (limited) {
+      setRecs(limited);
+      setLocals(loadLocalRoasters() ?? []);
+      setReady(true);
+      if (saved && limited.length !== saved.length) {
+        saveRecommendations(limited);
       }
+      if (limited.every((rec) => rec.roasterLocation)) {
+        return;
+      }
+
+      const controller = new AbortController();
+      void fetch("/api/roaster-locations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          names: limited.map((rec) => rec.roasterName),
+          city: loadCity(),
+        }),
+        signal: controller.signal,
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            return;
+          }
+          const data = (await response.json()) as {
+            locations?: Record<string, string | null>;
+          };
+          const locations = data.locations ?? {};
+          const updated = limited.map((rec) => ({
+            ...rec,
+            roasterLocation:
+              rec.roasterLocation || locations[rec.roasterName] || null,
+          }));
+          saveRecommendations(updated);
+          setRecs(updated);
+        })
+        .catch((cause: unknown) => {
+          if (cause instanceof DOMException && cause.name === "AbortError") {
+            return;
+          }
+        });
+
+      return () => controller.abort();
     }
 
-    void fillLocations(limited);
-
-    return () => controller.abort();
+    setWaiting(true);
+    setReady(true);
+    startMatchJob();
+    return subscribeMatchJob((state) => {
+      if (state.recommendations?.length) {
+        const next = limitBagsPerRoaster(state.recommendations);
+        setRecs(next);
+        setLocals(state.localRoasters);
+        setWaiting(false);
+        setError(null);
+        return;
+      }
+      if (state.error) {
+        setError(state.error);
+        setWaiting(false);
+      }
+    });
   }, []);
 
   if (!ready) {
     return null;
   }
 
+  if (waiting) {
+    return (
+      <main className="flex w-full max-w-xl flex-col items-center self-center px-6 text-center">
+        <Image
+          src="/bunny-matching.png"
+          alt=""
+          width={240}
+          height={240}
+          className="h-auto w-36"
+        />
+        <p className="mt-6 font-display text-2xl font-semibold tracking-wide text-foreground">
+          still digging up bags
+        </p>
+        <p className="mt-3 text-base text-foreground/60">
+          hang tight, we already got ur vibe
+        </p>
+      </main>
+    );
+  }
+
   if (!recs) {
     return (
       <main className="flex w-full max-w-xl flex-col items-center self-center px-6 text-center">
         <p className="font-display text-2xl font-semibold tracking-wide text-foreground">
-          we lost ur bags. wanna start over?
+          {error || "we lost ur bags. wanna start over?"}
         </p>
         <Link
           href="/explore"

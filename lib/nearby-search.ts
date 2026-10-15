@@ -6,6 +6,12 @@ import {
   type LocalRoaster,
 } from "@/lib/local-roasters";
 import {
+  nearbyWorkKey,
+  readCatalogBagsCache,
+  readMapShopsCache,
+  writeCatalogBagsCache,
+} from "@/lib/match-cache";
+import {
   debugNote,
   logMatchSection,
   type MatchDebug,
@@ -15,54 +21,99 @@ import { namesSimilar } from "@/lib/roaster-location";
 import {
   keepNearbyCandidates,
   searchShopifyForProfile,
+  uniqueCandidates,
+  type CatalogCandidate,
 } from "@/lib/shopify-catalog";
+import { loadOnce } from "@/lib/swr-cache";
 import type { City, TasteProfile } from "@/lib/types";
 
-async function bagsFromNearbyRoasters({
+function alreadyQueried(name: string, queried: string[]) {
+  return queried.some(
+    (entry) =>
+      entry.trim().toLowerCase() === name.trim().toLowerCase() ||
+      namesSimilar(entry, name),
+  );
+}
+
+async function bagsForRoasters({
   city,
   profile,
   roasters,
   debug,
 }: {
   city: City;
-  profile: TasteProfile;
+  profile?: TasteProfile | null;
   roasters: LocalRoaster[];
   debug: MatchDebug;
 }) {
-  const raw = await searchShopifyForProfile({
-    city,
-    profile,
-    localRoasters: roasters.map((roaster) => roaster.name),
-    includeProfileQueries: false,
-    includeLocalQueries: true,
-    debug,
-  });
+  const cached = await readCatalogBagsCache(city);
+  const missing = roasters.filter(
+    (roaster) => !alreadyQueried(roaster.name, cached.queriedNames),
+  );
 
-  const nearby = keepNearbyCandidates(raw, roasters);
+  let candidates = cached.candidates;
+  if (missing.length > 0) {
+    const fresh = await searchShopifyForProfile({
+      city,
+      profile,
+      localRoasters: missing.map((roaster) => roaster.name),
+      includeProfileQueries: false,
+      includeLocalQueries: true,
+      debug,
+    });
+    candidates = uniqueCandidates([...cached.candidates, ...fresh]);
+    await writeCatalogBagsCache(city, {
+      queriedNames: [
+        ...cached.queriedNames,
+        ...missing.map((roaster) => roaster.name),
+      ],
+      candidates,
+    });
+  } else {
+    debugNote(
+      debug,
+      "shopify catalog",
+      `cache hit · ${cached.candidates.length} bags, ${cached.queriedNames.length} shops queried`,
+    );
+  }
+
+  const nearby = keepNearbyCandidates(candidates, roasters);
   debugNote(
     debug,
     "nearby filter",
-    `${raw.length} catalog bags → ${nearby.length} matching a nearby/suggested name`,
+    `${candidates.length} catalog bags → ${nearby.length} matching a nearby/suggested name`,
   );
   return nearby;
 }
 
-export async function findNearbyCoffeeOptions({
+async function loadNearbyCoffeeOptions({
   city,
   profile,
-  debug = [],
+  debug,
   onProgress,
 }: {
   city: City;
-  profile: TasteProfile;
-  debug?: MatchDebug;
+  profile?: TasteProfile | null;
+  debug: MatchDebug;
   onProgress?: (step: MatchProgressId) => void | Promise<void>;
 }) {
   const radiusMiles = NEARBY_RADIUS_MILES;
   await onProgress?.("map");
-  const mappedPromise = findNearbyRoasters(city, radiusMiles, debug);
   const suggestionsPromise = suggestCityRoastersWithGemini(city, debug);
-  const mapped = await mappedPromise;
+  const { shops: mapped, status: shopStatus } = await readMapShopsCache(
+    city,
+    () => findNearbyRoasters(city, radiusMiles, debug),
+  );
+  debugNote(debug, "map shops cache", `${shopStatus} · ${mapped.length} shops`);
+
+  await onProgress?.("bags");
+  let candidates = await bagsForRoasters({
+    city,
+    profile,
+    roasters: mapped,
+    debug,
+  });
+
   await onProgress?.("shops");
   const suggestions = await suggestionsPromise;
   const roasters = addSuggestedRoasters(
@@ -90,13 +141,16 @@ export async function findNearbyCoffeeOptions({
         `${suggestion.name}${suggestion.neighborhood ? ` — ${suggestion.neighborhood}` : ""}`,
     ),
   );
-  await onProgress?.("bags");
-  const candidates = await bagsFromNearbyRoasters({
-    city,
-    profile,
-    roasters,
-    debug,
-  });
+
+  if (roasters.length > mapped.length) {
+    candidates = await bagsForRoasters({
+      city,
+      profile,
+      roasters,
+      debug,
+    });
+  }
+
   logMatchSection(
     "roaster/bag combos (shopify catalog, nearby-matched)",
     candidates.map(
@@ -119,4 +173,24 @@ export async function findNearbyCoffeeOptions({
   );
 
   return { radiusMiles, roasters, candidates };
+}
+
+export async function findNearbyCoffeeOptions({
+  city,
+  profile,
+  debug = [],
+  onProgress,
+}: {
+  city: City;
+  profile?: TasteProfile | null;
+  debug?: MatchDebug;
+  onProgress?: (step: MatchProgressId) => void | Promise<void>;
+}): Promise<{
+  radiusMiles: number;
+  roasters: LocalRoaster[];
+  candidates: CatalogCandidate[];
+}> {
+  return loadOnce(nearbyWorkKey(city), () =>
+    loadNearbyCoffeeOptions({ city, profile, debug, onProgress }),
+  );
 }

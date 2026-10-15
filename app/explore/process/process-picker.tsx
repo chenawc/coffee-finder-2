@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
 import { BREW_METHOD_OPTIONS } from "@/lib/brew-methods";
+import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadBrewMethod, saveBrewMethod } from "@/lib/storage";
 import type { BrewMethodId } from "@/lib/types";
 
@@ -11,6 +12,8 @@ export default function ProcessPicker() {
   const router = useRouter();
   const [selected, setSelected] = useState<BrewMethodId | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  usePrefetchCity();
 
   useEffect(() => {
     setSelected(loadBrewMethod());

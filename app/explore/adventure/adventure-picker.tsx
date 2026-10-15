@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
 import { ADVENTURE_OPTIONS } from "@/lib/adventure";
+import { startMatchJob } from "@/lib/match-job";
+import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadAdventure, saveAdventure } from "@/lib/storage";
 import type { AdventureId } from "@/lib/types";
 
@@ -11,6 +13,8 @@ export default function AdventurePicker() {
   const router = useRouter();
   const [selected, setSelected] = useState<AdventureId | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  usePrefetchCity();
 
   useEffect(() => {
     setSelected(loadAdventure());
@@ -23,6 +27,7 @@ export default function AdventurePicker() {
     }
 
     saveAdventure(selected);
+    startMatchJob();
     router.push("/explore/matching");
   }
 

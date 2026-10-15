@@ -224,7 +224,7 @@ async function searchCatalog(
     .filter((candidate): candidate is CatalogCandidate => candidate !== null);
 }
 
-function uniqueCandidates(candidates: CatalogCandidate[]) {
+export function uniqueCandidates(candidates: CatalogCandidate[]) {
   const seen = new Set<string>();
   const unique: CatalogCandidate[] = [];
 
@@ -317,18 +317,20 @@ export async function searchShopifyForProfile({
   debug,
 }: {
   city: City;
-  profile: TasteProfile;
+  profile?: TasteProfile | null;
   localRoasters: string[];
   includeProfileQueries?: boolean;
   includeLocalQueries?: boolean;
   debug?: MatchDebug;
 }): Promise<CatalogCandidate[]> {
   const country = countryToIso(city.country);
-  const labels = describeTasteProfile(profile);
-  const intent = `Specialty whole-bean coffee for someone near ${city.label} who likes ${labels.flavor}, brews ${labels.brewMethod}, and said ${labels.adventure}.`;
+  const labels = profile ? describeTasteProfile(profile) : null;
+  const intent = labels
+    ? `Specialty whole-bean coffee for someone near ${city.label} who likes ${labels.flavor}, brews ${labels.brewMethod}, and said ${labels.adventure}.`
+    : `Specialty whole-bean coffee from roasters near ${city.label}.`;
 
   const queries = [
-    ...(includeProfileQueries
+    ...(includeProfileQueries && profile
       ? [
           { query: FLAVOR_HINTS[profile.flavor], local: false },
           { query: adventureHint(profile.adventure), local: false },

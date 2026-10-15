@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
 import { FLAVOR_OPTIONS } from "@/lib/flavors";
+import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadFlavor, saveFlavor } from "@/lib/storage";
 import type { FlavorId } from "@/lib/types";
 
@@ -11,6 +12,8 @@ export default function FlavorPicker() {
   const router = useRouter();
   const [selected, setSelected] = useState<FlavorId | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  usePrefetchCity();
 
   useEffect(() => {
     setSelected(loadFlavor());

@@ -1,9 +1,14 @@
 import { generateGeminiJson } from "@/lib/gemini";
 import { parseTasteMatch } from "@/lib/gemini-match";
-import { parsePicks, EXPANDED_BAG_COUNT } from "@/lib/gemini-recommend";
+import {
+  EXPANDED_BAG_COUNT,
+  fallbackRecommendations,
+  parsePicks,
+} from "@/lib/gemini-recommend";
 import {
   LOCAL_ROASTER_PICK_COUNT,
   excludePickedRoasters,
+  fallbackLocalRoasters,
   parseLocalRoasterPicks,
   type LocalRoasterCandidate,
 } from "@/lib/local-roaster-picks";
@@ -216,4 +221,150 @@ export async function matchAndPickWithGemini({
   });
 
   return parseComplete(text, candidates, unmatchedLocal);
+}
+
+const PICKS_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    picks: RESPONSE_SCHEMA.properties.picks,
+    localRoasters: RESPONSE_SCHEMA.properties.localRoasters,
+  },
+  required: ["picks", "localRoasters"],
+};
+
+function buildPicksPrompt({
+  city,
+  profile,
+  match,
+  candidates,
+  localRoasters,
+  unmatchedLocal,
+}: {
+  city: City;
+  profile: TasteProfile;
+  match: TasteMatch;
+  candidates: CatalogCandidate[];
+  localRoasters: string[];
+  unmatchedLocal: LocalRoasterCandidate[];
+}) {
+  const labels = describeTasteProfile(profile);
+  const attrs = match.attributes;
+  const list = candidates
+    .map(
+      (candidate, index) =>
+        `${index + 1}. id=${candidate.id}
+   roaster: ${candidate.roasterName}
+   bag: ${candidate.productName}
+   local: yes, nearby
+   notes: ${candidate.description}`,
+    )
+    .join("\n\n");
+  const localList = unmatchedLocal
+    .map(
+      (roaster) =>
+        `id=${roaster.id}
+   name: ${roaster.name}
+   location: ${roaster.location || "nearby"}
+   miles: ${roaster.distanceMiles.toFixed(1)}
+   catalog bags: ${roaster.hasCatalogBags ? "yes" : "none"}
+   website: ${roaster.websiteUrl ? "yes" : "unknown"}`,
+    )
+    .join("\n\n");
+
+  return `You are ranking coffee for a real person. Their taste summary is already written.
+
+Taste profile:
+- flavors they like: ${labels.flavor} (${profile.flavor})
+- how they brew: ${labels.brewMethod} (${profile.brewMethod})
+- milk: ${labels.milk} (${profile.milk})
+- adventurousness: ${labels.adventure} (${profile.adventure})
+Matched attributes: ${attrs.origin}, ${attrs.processing}, ${attrs.roastLevel} roast, ${attrs.variety}, ${attrs.flavorNotes.join(", ")}, ${attrs.popularity}
+They live near: ${city.label}
+Nearby roasters (map-verified): ${localRoasters.join(", ") || "none confirmed"}
+
+Adventurousness rule:
+${adventureGuidance(profile.adventure)}
+
+Do two jobs:
+
+1. Rank whole-bean bags from the candidate list, best taste match first.
+- Pick up to ${EXPANDED_BAG_COUNT} bags
+- Order picks from best match to weakest match for THIS drinker
+- Every candidate is already from a roaster near the drinker
+- Do not invent roasters or bags
+- Prefer different roasters; never pick more than 1 bag from the same roaster
+- If fewer than ${EXPANDED_BAG_COUNT} good matches exist, return fewer
+- For each pick: exact candidate id, 1 short playful description, 1 short rationale for THEM
+
+2. Pick up to ${LOCAL_ROASTER_PICK_COUNT} nearby roasters for a "more shops" list.
+- Only pick from the leftover-roaster list
+- Do NOT pick a shop you already chose a bag from in step 1
+- Include both shops with Catalog bags that you did not pick, and shops with no Catalog bags
+- Choose the shops most likely to fit their taste
+- Prefer specialty shops with a website
+- Do not invent roasters
+- For each: exact id, 1 short playful description of the shop, 1 short rationale for THEM
+- If the leftover-roaster list is empty, return an empty localRoasters array
+
+Candidates:
+${list}
+
+Leftover nearby roasters (after skipping shops you pick bags from):
+${localList || "none"}`;
+}
+
+export async function pickBagsAndLeftoversWithGemini({
+  city,
+  profile,
+  match,
+  candidates,
+  localRoasters,
+  unmatchedLocal,
+}: {
+  city: City;
+  profile: TasteProfile;
+  match: TasteMatch;
+  candidates: CatalogCandidate[];
+  localRoasters: string[];
+  unmatchedLocal: LocalRoasterCandidate[];
+}): Promise<{
+  recommendations: CoffeeRecommendation[];
+  localRoasters: LocalRoasterRecommendation[];
+}> {
+  try {
+    const text = await generateGeminiJson({
+      prompt: buildPicksPrompt({
+        city,
+        profile,
+        match,
+        candidates,
+        localRoasters,
+        unmatchedLocal,
+      }),
+      responseSchema: PICKS_SCHEMA,
+    });
+    const recommendations = parsePicks(text, candidates, EXPANDED_BAG_COUNT);
+    if (recommendations.length === 0) {
+      throw new Error("Gemini returned no bag picks");
+    }
+    const leftoverPool = excludePickedRoasters(unmatchedLocal, recommendations);
+    return {
+      recommendations,
+      localRoasters: leftoverPool.length
+        ? parseLocalRoasterPicks(text, leftoverPool, match)
+        : [],
+    };
+  } catch (cause) {
+    const recommendations = fallbackRecommendations(candidates, match);
+    if (recommendations.length === 0) {
+      throw cause instanceof Error ? cause : new Error(String(cause));
+    }
+    return {
+      recommendations,
+      localRoasters: fallbackLocalRoasters(
+        excludePickedRoasters(unmatchedLocal, recommendations),
+        match,
+      ),
+    };
+  }
 }

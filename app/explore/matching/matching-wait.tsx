@@ -3,42 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import {
-  MATCH_PROGRESS_STEPS,
-  matchProgressPercent,
-} from "@/lib/match-progress";
+import { useEffect, useRef, useState } from "react";
 import { isAllowedCity } from "@/lib/allowed-cities";
-import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
-import {
-  loadCity,
-  loadTasteProfile,
-  saveLocalRoasters,
-  saveRecommendations,
-  saveTasteMatch,
-} from "@/lib/storage";
-import type { MatchAndRecommendResponse } from "@/lib/types";
-
-interface ProgressEvent {
-  type: "progress";
-  index: number;
-  total: number;
-  label: string;
-}
-
-interface DoneEvent extends MatchAndRecommendResponse {
-  type: "done";
-}
-
-interface ErrorEvent {
-  type: "error";
-  error?: string;
-}
-
-type MatchStreamEvent = ProgressEvent | DoneEvent | ErrorEvent;
+import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
+import { MATCH_PROGRESS_STEPS } from "@/lib/match-progress";
+import { PUBLIC_ERRORS } from "@/lib/public-error";
+import { loadCity, loadTasteProfile } from "@/lib/storage";
 
 export default function MatchingWait() {
   const router = useRouter();
+  const navigated = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ percent: number; label: string }>({
     percent: 8,
@@ -46,99 +20,31 @@ export default function MatchingWait() {
   });
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    async function matchTaste() {
-      const city = loadCity();
-      const profile = loadTasteProfile();
-      if (!city || !profile) {
-        setError(PUBLIC_ERRORS.lostAnswers);
-        return;
-      }
-      if (!isAllowedCity(city)) {
-        setError(PUBLIC_ERRORS.cityUnavailable);
-        return;
-      }
-
-      try {
-        const response = await fetch("/api/match", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ city, profile }),
-          signal: controller.signal,
-        });
-        const contentType = response.headers.get("content-type") ?? "";
-
-        if (!contentType.includes("ndjson")) {
-          const data = (await response.json()) as { error?: string };
-          throw new Error(data.error || PUBLIC_ERRORS.generic);
-        }
-
-        if (!response.body) {
-          throw new Error(PUBLIC_ERRORS.generic);
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-        let finished = false;
-
-        while (!finished) {
-          const { done, value } = await reader.read();
-          buffer += decoder.decode(value, { stream: !done });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-
-          for (const line of lines) {
-            if (!line.trim()) {
-              continue;
-            }
-            let event: MatchStreamEvent;
-            try {
-              event = JSON.parse(line) as MatchStreamEvent;
-            } catch {
-              continue;
-            }
-            if (event.type === "progress") {
-              setProgress({
-                percent: matchProgressPercent(event.index, event.total),
-                label: event.label,
-              });
-            } else if (event.type === "done") {
-              if (!event.match || !event.recommendations?.length) {
-                throw new Error(PUBLIC_ERRORS.generic);
-              }
-              setProgress({ percent: 100, label: "found some good bags" });
-              saveTasteMatch(event.match);
-              saveRecommendations(event.recommendations);
-              saveLocalRoasters(event.localRoasters ?? []);
-              finished = true;
-              router.push("/explore/taste");
-              break;
-            } else if (event.type === "error") {
-              throw new Error(event.error || PUBLIC_ERRORS.generic);
-            }
-          }
-
-          if (done) {
-            break;
-          }
-        }
-
-        if (!finished) {
-          throw new Error(PUBLIC_ERRORS.generic);
-        }
-      } catch (cause) {
-        if (cause instanceof DOMException && cause.name === "AbortError") {
-          return;
-        }
-        setError(toPublicError(cause));
-      }
+    const city = loadCity();
+    const profile = loadTasteProfile();
+    if (!city || !profile) {
+      setError(PUBLIC_ERRORS.lostAnswers);
+      return;
+    }
+    if (!isAllowedCity(city)) {
+      setError(PUBLIC_ERRORS.cityUnavailable);
+      return;
     }
 
-    void matchTaste();
-
-    return () => controller.abort();
+    startMatchJob();
+    return subscribeMatchJob((state) => {
+      if (state.error && !state.match) {
+        setError(state.error);
+        return;
+      }
+      if (state.progress) {
+        setProgress(state.progress);
+      }
+      if (state.match && !navigated.current) {
+        navigated.current = true;
+        router.push("/explore/taste");
+      }
+    });
   }, [router]);
 
   return (

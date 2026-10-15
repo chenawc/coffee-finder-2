@@ -81,6 +81,9 @@ export async function POST(request: Request) {
         const result = await completeMatch({
           city,
           profile,
+          onMatch: async (match) => {
+            send({ type: "match", match });
+          },
           onProgress: async (step) => {
             const index = MATCH_PROGRESS_STEPS.findIndex(
               (entry) => entry.id === step,

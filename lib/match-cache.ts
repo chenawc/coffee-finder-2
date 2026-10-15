@@ -1,5 +1,8 @@
+import type { LocalRoaster } from "@/lib/local-roasters";
+import type { CatalogCandidate } from "@/lib/shopify-catalog";
 import {
   peekSwr,
+  readThroughSwr,
   scheduleBackground,
   writeSwr,
   type SwrStatus,
@@ -14,8 +17,8 @@ import type {
 
 export const MATCH_CACHE_VERSION = "v1";
 
-export const CITY_ROASTER_SOFT_MS = 7 * 24 * 60 * 60 * 1000;
-export const CITY_ROASTER_HARD_MS = 30 * 24 * 60 * 60 * 1000;
+export const CITY_ROASTER_SOFT_MS = 30 * 24 * 60 * 60 * 1000;
+export const CITY_ROASTER_HARD_MS = 60 * 24 * 60 * 60 * 1000;
 export const MATCH_RESULT_SOFT_MS = CITY_ROASTER_SOFT_MS;
 export const MATCH_RESULT_HARD_MS = CITY_ROASTER_HARD_MS;
 
@@ -36,6 +39,23 @@ function cityCacheId(city: City) {
 
 export function cityRoasterCacheKey(city: City) {
   return `${MATCH_CACHE_VERSION}:city50:${cityCacheId(city)}`;
+}
+
+export function mapShopsCacheKey(city: City) {
+  return `${MATCH_CACHE_VERSION}:shops:${cityCacheId(city)}`;
+}
+
+export function catalogBagsCacheKey(city: City) {
+  return `${MATCH_CACHE_VERSION}:catalog:${cityCacheId(city)}`;
+}
+
+export function nearbyWorkKey(city: City) {
+  return `${MATCH_CACHE_VERSION}:nearby:${cityCacheId(city)}`;
+}
+
+export interface CachedCatalogBags {
+  queriedNames: string[];
+  candidates: CatalogCandidate[];
 }
 
 export function matchResultCacheKey(city: City, profile: TasteProfile) {
@@ -90,3 +110,69 @@ export async function writeMatchResult(
 }
 
 export { scheduleBackground };
+
+function isMapShops(value: unknown): value is LocalRoaster[] {
+  return (
+    Array.isArray(value) &&
+    value.some(
+      (row) =>
+        row &&
+        typeof row === "object" &&
+        typeof (row as LocalRoaster).name === "string" &&
+        typeof (row as LocalRoaster).latitude === "number" &&
+        typeof (row as LocalRoaster).longitude === "number",
+    )
+  );
+}
+
+function isCachedCatalog(value: unknown): value is CachedCatalogBags {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const cached = value as Partial<CachedCatalogBags>;
+  return (
+    Array.isArray(cached.queriedNames) && Array.isArray(cached.candidates)
+  );
+}
+
+export async function readMapShopsCache(
+  city: City,
+  load: () => Promise<LocalRoaster[]>,
+) {
+  const { value, status } = await readThroughSwr({
+    key: mapShopsCacheKey(city),
+    softMs: CITY_ROASTER_SOFT_MS,
+    hardMs: CITY_ROASTER_HARD_MS,
+    load,
+    isReusable: (shops) => shops.length > 0,
+  });
+  if (!isMapShops(value)) {
+    return { shops: [] as LocalRoaster[], status };
+  }
+  return { shops: value, status };
+}
+
+export async function readCatalogBagsCache(city: City) {
+  const hit = await peekSwr<CachedCatalogBags>(
+    catalogBagsCacheKey(city),
+    CITY_ROASTER_SOFT_MS,
+    CITY_ROASTER_HARD_MS,
+  );
+  if (
+    (hit.status === "fresh" || hit.status === "stale") &&
+    isCachedCatalog(hit.value)
+  ) {
+    return hit.value;
+  }
+  return { queriedNames: [] as string[], candidates: [] as CatalogCandidate[] };
+}
+
+export async function writeCatalogBagsCache(
+  city: City,
+  value: CachedCatalogBags,
+) {
+  if (value.queriedNames.length === 0 && value.candidates.length === 0) {
+    return;
+  }
+  await writeSwr(catalogBagsCacheKey(city), value);
+}

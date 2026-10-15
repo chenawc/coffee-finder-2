@@ -3,20 +3,50 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
 import { loadTasteMatch } from "@/lib/storage";
 import type { TasteMatch } from "@/lib/types";
 
 export default function TasteSummary() {
   const [match, setMatch] = useState<TasteMatch | null>(null);
   const [ready, setReady] = useState(false);
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
-    setMatch(loadTasteMatch());
+    const saved = loadTasteMatch();
+    if (saved) {
+      setMatch(saved);
+      setReady(true);
+      return;
+    }
+
+    setWaiting(true);
     setReady(true);
+    startMatchJob();
+    return subscribeMatchJob((state) => {
+      if (state.match) {
+        setMatch(state.match);
+        setWaiting(false);
+        return;
+      }
+      if (state.error) {
+        setWaiting(false);
+      }
+    });
   }, []);
 
   if (!ready) {
     return null;
+  }
+
+  if (waiting) {
+    return (
+      <main className="flex w-full max-w-xl flex-col items-center text-center">
+        <p className="font-display text-2xl font-semibold tracking-wide text-foreground">
+          still tasting...
+        </p>
+      </main>
+    );
   }
 
   if (!match) {
