@@ -5,6 +5,7 @@ import {
   cityRoasterCacheKey,
 } from "@/lib/match-cache";
 import { debugNote, formatCause, logMatchSection, type MatchDebug } from "@/lib/match-debug";
+import { isPlaceholderShopName } from "@/lib/placeholder-cache";
 import { readThroughSwr } from "@/lib/swr-cache";
 import type { City } from "@/lib/types";
 
@@ -109,7 +110,9 @@ export async function suggestCityRoastersWithGemini(
     softMs: CITY_ROASTER_SOFT_MS,
     hardMs: CITY_ROASTER_HARD_MS,
     load: () => loadCityRoastersFromGemini(city, debug),
-    isReusable: (suggestions) => suggestions.length > 0,
+    isReusable: (suggestions) =>
+      suggestions.length > 0 &&
+      !suggestions.some((suggestion) => isPlaceholderShopName(suggestion.name)),
   });
 
   if (debug) {

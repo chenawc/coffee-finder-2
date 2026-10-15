@@ -1,6 +1,7 @@
 import { pickBagsAndLeftoversWithGemini } from "@/lib/gemini-complete";
 import { matchTasteWithGemini } from "@/lib/gemini-match";
 import {
+  enrichLocalRoasterPicks,
   leftoverRoasterCandidates,
 } from "@/lib/local-roaster-picks";
 import {
@@ -87,13 +88,14 @@ async function runLiveMatch({
     );
 
     await onProgress?.("details");
+    const [recommendations, localRoasters] = await Promise.all([
+      fillRoasterLocations(picked.recommendations, city),
+      enrichLocalRoasterPicks(picked.localRoasters, city),
+    ]);
     return {
       match,
-      recommendations: await fillRoasterLocations(
-        picked.recommendations,
-        city,
-      ),
-      localRoasters: picked.localRoasters,
+      recommendations,
+      localRoasters,
     };
   } catch (cause) {
     console.error("[match]", formatCause(cause));

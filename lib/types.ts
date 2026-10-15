@@ -67,6 +67,7 @@ export interface CoffeeRecommendation {
   description: string;
   rationale: string;
   roasterLocation: string | null;
+  websiteUrl: string | null;
   imageUrl: string | null;
   buyUrl: string;
   source: RecommendationSource;

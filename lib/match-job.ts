@@ -1,9 +1,16 @@
 "use client";
 
+import { CLIENT_CACHE_EPOCH } from "@/lib/cache-version";
 import {
   MATCH_PROGRESS_STEPS,
   matchProgressPercent,
 } from "@/lib/match-progress";
+import {
+  hasPlaceholderRecommendations,
+  isPlaceholderLocalRoaster,
+  isPlaceholderRecommendation,
+  isPlaceholderTasteMatch,
+} from "@/lib/placeholder-cache";
 import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
 import {
   loadCity,
@@ -75,6 +82,7 @@ let state: MatchJobState = {
 
 function jobKey(city: City, profile: TasteProfile) {
   return [
+    CLIENT_CACHE_EPOCH,
     city.id,
     city.latitude.toFixed(2),
     city.longitude.toFixed(2),
@@ -117,14 +125,20 @@ export function startMatchJob() {
   }
 
   const key = jobKey(city, profile);
-  if (state.key === key && controller) {
+  if (
+    state.key === key &&
+    controller &&
+    !hasPlaceholderRecommendations(state.recommendations)
+  ) {
     emit();
     return;
   }
   if (
     state.key === key &&
     state.done &&
-    (state.recommendations?.length || state.error)
+    !state.error &&
+    !hasPlaceholderRecommendations(state.recommendations) &&
+    state.recommendations?.length
   ) {
     emit();
     return;
@@ -210,24 +224,34 @@ async function runMatchJob({
           };
           emit();
         } else if (event.type === "match") {
-          if (!event.match?.summary) {
+          if (!event.match?.summary || isPlaceholderTasteMatch(event.match)) {
             continue;
           }
           saveTasteMatch(event.match);
           state = { ...state, match: event.match };
           emit();
         } else if (event.type === "done") {
-          if (!event.match || !event.recommendations?.length) {
+          const recommendations = (event.recommendations ?? []).filter(
+            (rec) => !isPlaceholderRecommendation(rec),
+          );
+          const localRoasters = (event.localRoasters ?? []).filter(
+            (roaster) => !isPlaceholderLocalRoaster(roaster),
+          );
+          if (
+            !event.match ||
+            isPlaceholderTasteMatch(event.match) ||
+            !recommendations.length
+          ) {
             throw new Error(PUBLIC_ERRORS.generic);
           }
           saveTasteMatch(event.match);
-          saveRecommendations(event.recommendations);
-          saveLocalRoasters(event.localRoasters ?? []);
+          saveRecommendations(recommendations);
+          saveLocalRoasters(localRoasters);
           state = {
             ...state,
             match: event.match,
-            recommendations: event.recommendations,
-            localRoasters: event.localRoasters ?? [],
+            recommendations,
+            localRoasters,
             done: true,
             error: null,
           };

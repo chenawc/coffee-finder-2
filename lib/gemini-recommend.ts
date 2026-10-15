@@ -68,6 +68,7 @@ function recommendationFromCandidate(
     buyUrl: candidate.buyUrl,
     source: "shopify",
     roasterLocation: candidate.roasterLocation,
+    websiteUrl: candidate.websiteUrl,
   };
 }
 
@@ -165,6 +166,7 @@ export function parsePicks(
       buyUrl: candidate.buyUrl,
       source: "shopify",
       roasterLocation: candidate.roasterLocation,
+      websiteUrl: candidate.websiteUrl,
     });
     if (recommendations.length === limit) {
       break;

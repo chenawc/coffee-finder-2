@@ -1,5 +1,5 @@
 import { countryToIso } from "@/lib/country";
-import type { LocalRoaster } from "@/lib/local-roasters";
+import { sanitizeHttpUrl, type LocalRoaster } from "@/lib/local-roasters";
 import { debugNote, formatCause, type MatchDebug } from "@/lib/match-debug";
 import { describeTasteProfile } from "@/lib/profile-labels";
 import { namesSimilar } from "@/lib/roaster-location";
@@ -17,6 +17,7 @@ export interface CatalogCandidate {
   imageUrl: string | null;
   buyUrl: string;
   sellerUrl: string | null;
+  websiteUrl: string | null;
   local: boolean;
   roasterLocation: string | null;
 }
@@ -68,6 +69,18 @@ interface ShopifyMcpResponse {
 
 function asText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function homepageFromUrl(url: string | null) {
+  const safe = sanitizeHttpUrl(url);
+  if (!safe) {
+    return null;
+  }
+  try {
+    return new URL(safe).origin;
+  } catch {
+    return null;
+  }
 }
 
 function firstImage(media: ShopifyMedia[] | undefined) {
@@ -164,6 +177,7 @@ function toCandidate(product: ShopifyProduct, local: boolean): CatalogCandidate 
     imageUrl: firstImage(variant?.media) || firstImage(product.media),
     buyUrl,
     sellerUrl: asText(variant?.seller?.url) || null,
+    websiteUrl: homepageFromUrl(asText(variant?.seller?.url) || null),
     local,
     roasterLocation: null,
   };
@@ -408,6 +422,9 @@ export function keepNearbyCandidates(
       candidate.local = true;
       if (nearby.location) {
         candidate.roasterLocation = nearby.location;
+      }
+      if (nearby.websiteUrl) {
+        candidate.websiteUrl = nearby.websiteUrl;
       }
       return true;
     }),

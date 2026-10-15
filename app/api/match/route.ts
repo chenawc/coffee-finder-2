@@ -1,5 +1,6 @@
 import { isAllowedCity } from "@/lib/allowed-cities";
 import { completeMatch } from "@/lib/complete-match";
+import { peekMatchResult } from "@/lib/match-cache";
 import { clientIp, consumeMatchSlot } from "@/lib/match-limit";
 import { MATCH_PROGRESS_STEPS } from "@/lib/match-progress";
 import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
@@ -65,9 +66,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const limit = await consumeMatchSlot(clientIp(request));
-  if (limit === "limited") {
-    return Response.json({ error: PUBLIC_ERRORS.dailyLimit }, { status: 429 });
+  const cached = await peekMatchResult(city, profile);
+  if (!cached.value) {
+    const limit = await consumeMatchSlot(clientIp(request));
+    if (limit === "limited") {
+      return Response.json({ error: PUBLIC_ERRORS.dailyLimit }, { status: 429 });
+    }
   }
 
   const encoder = new TextEncoder();

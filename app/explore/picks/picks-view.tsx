@@ -4,13 +4,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { limitBagsPerRoaster } from "@/lib/bag-limits";
-import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
+import {
+  getMatchJobState,
+  startMatchJob,
+  subscribeMatchJob,
+} from "@/lib/match-job";
+import { isPlaceholderRecommendation } from "@/lib/placeholder-cache";
 import { tasteProfileTags } from "@/lib/profile-labels";
 import {
   loadCity,
   loadLocalRoasters,
   loadRecommendations,
   loadTasteProfile,
+  saveLocalRoasters,
   saveRecommendations,
 } from "@/lib/storage";
 import type { CoffeeRecommendation, LocalRoasterRecommendation } from "@/lib/types";
@@ -25,9 +31,34 @@ function buyLabel(source: CoffeeRecommendation["source"]) {
   return "buy this bag";
 }
 
+function mapsUrl(rec: CoffeeRecommendation) {
+  const city = loadCity();
+  const query = [rec.roasterName, rec.roasterLocation || city?.label]
+    .filter(Boolean)
+    .join(" ");
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function homepageUrl(rec: CoffeeRecommendation) {
+  if (rec.websiteUrl) {
+    return rec.websiteUrl;
+  }
+  try {
+    return new URL(rec.buyUrl).origin;
+  } catch {
+    return null;
+  }
+}
+
 function RecommendationCard({ rec }: { rec: CoffeeRecommendation }) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = rec.imageUrl && !imageFailed;
+  const homepage = homepageUrl(rec);
+  const roasterName = (
+    <span className="font-sans text-sm font-semibold uppercase tracking-[0.18em] text-terracotta">
+      {rec.roasterName}
+    </span>
+  );
 
   return (
     <article className="w-full">
@@ -54,9 +85,18 @@ function RecommendationCard({ rec }: { rec: CoffeeRecommendation }) {
         </div>
       </div>
       <div className="mt-5 text-left">
-        <p className="font-sans text-sm font-semibold uppercase tracking-[0.18em] text-terracotta">
-          {rec.roasterName}
-        </p>
+        {homepage ? (
+          <a
+            href={homepage}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block underline decoration-terracotta/40 underline-offset-4 transition-colors hover:text-terracotta hover:decoration-terracotta"
+          >
+            {roasterName}
+          </a>
+        ) : (
+          <p>{roasterName}</p>
+        )}
         {rec.roasterLocation ? (
           <p className="mt-1 text-sm text-foreground/55">{rec.roasterLocation}</p>
         ) : null}
@@ -69,14 +109,26 @@ function RecommendationCard({ rec }: { rec: CoffeeRecommendation }) {
         <p className="mt-2 text-base leading-7 text-foreground/70">
           {rec.rationale}
         </p>
-        <a
-          href={rec.buyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-5 inline-flex rounded-full bg-terracotta px-6 py-2.5 font-sans text-sm font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
-        >
-          {buyLabel(rec.source)}
-        </a>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <a
+            href={rec.buyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex rounded-full bg-terracotta px-6 py-2.5 font-sans text-sm font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+          >
+            {buyLabel(rec.source)}
+          </a>
+          {rec.source !== "in_store" ? (
+            <a
+              href={mapsUrl(rec)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-6 py-2.5 font-sans text-sm font-semibold text-foreground transition-colors hover:bg-[#ead9c4]"
+            >
+              find this roaster
+            </a>
+          ) : null}
+        </div>
       </div>
     </article>
   );
@@ -97,10 +149,62 @@ function localLink(roaster: LocalRoasterRecommendation) {
   };
 }
 
+function fillRoasterPreviews(
+  roasters: LocalRoasterRecommendation[],
+  setLocals: (next: LocalRoasterRecommendation[]) => void,
+  signal: AbortSignal,
+) {
+  if (
+    roasters.length === 0 ||
+    roasters.every((roaster) => roaster.websiteUrl && roaster.imageUrl)
+  ) {
+    return;
+  }
+  const city = loadCity();
+  if (!city) {
+    return;
+  }
+
+  void fetch("/api/roaster-previews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ roasters, city }),
+    signal,
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        return;
+      }
+      const data = (await response.json()) as {
+        roasters?: LocalRoasterRecommendation[];
+      };
+      const next = data.roasters;
+      if (!Array.isArray(next) || next.length === 0) {
+        return;
+      }
+      saveLocalRoasters(next);
+      setLocals(next);
+    })
+    .catch((cause: unknown) => {
+      if (cause instanceof DOMException && cause.name === "AbortError") {
+        return;
+      }
+    });
+}
+
 function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = roaster.imageUrl && !imageFailed;
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [roaster.imageUrl]);
   const link = localLink(roaster);
+  const roasterName = (
+    <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-terracotta">
+      {roaster.roasterName}
+    </span>
+  );
 
   return (
     <article className="w-44 shrink-0 snap-start sm:w-48">
@@ -112,7 +216,7 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
       >
         <div className="flex aspect-square items-center justify-center bg-cream">
           {showImage ? (
-            // Roaster photos come from shop sites and map sources.
+            // Roaster photos come from shop site preview images.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={roaster.imageUrl ?? ""}
@@ -132,9 +236,18 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
         </div>
       </a>
       <div className="mt-3 text-left">
-        <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-terracotta">
-          {roaster.roasterName}
-        </p>
+        {roaster.websiteUrl ? (
+          <a
+            href={roaster.websiteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block underline decoration-terracotta/40 underline-offset-4 transition-colors hover:text-terracotta hover:decoration-terracotta"
+          >
+            {roasterName}
+          </a>
+        ) : (
+          <p>{roasterName}</p>
+        )}
         {roaster.location ? (
           <p className="mt-1 text-xs text-foreground/55">{roaster.location}</p>
         ) : null}
@@ -172,15 +285,45 @@ export default function PicksView() {
 
     const saved = loadRecommendations();
     const limited = saved ? limitBagsPerRoaster(saved) : saved;
-    if (limited) {
+    const job = getMatchJobState();
+    const jobPending = Boolean(job.key && !job.done && !job.error);
+
+    const previewController = new AbortController();
+    const listenForBags = () =>
+      subscribeMatchJob((state) => {
+        const live = (state.recommendations ?? []).filter(
+          (rec) => !isPlaceholderRecommendation(rec),
+        );
+        if (live.length) {
+          const next = limitBagsPerRoaster(live);
+          setRecs(next);
+          setLocals(state.localRoasters);
+          fillRoasterPreviews(
+            state.localRoasters,
+            setLocals,
+            previewController.signal,
+          );
+          setWaiting(false);
+          setError(null);
+          return;
+        }
+        if (state.error) {
+          setError(state.error);
+          setWaiting(false);
+        }
+      });
+
+    if (limited && !jobPending) {
+      const savedLocals = loadLocalRoasters() ?? [];
       setRecs(limited);
-      setLocals(loadLocalRoasters() ?? []);
+      setLocals(savedLocals);
+      fillRoasterPreviews(savedLocals, setLocals, previewController.signal);
       setReady(true);
       if (saved && limited.length !== saved.length) {
         saveRecommendations(limited);
       }
       if (limited.every((rec) => rec.roasterLocation)) {
-        return;
+        return () => previewController.abort();
       }
 
       const controller = new AbortController();
@@ -215,26 +358,27 @@ export default function PicksView() {
           }
         });
 
-      return () => controller.abort();
+      return () => {
+        controller.abort();
+        previewController.abort();
+      };
     }
 
-    setWaiting(true);
+    if (limited) {
+      const savedLocals = loadLocalRoasters() ?? [];
+      setRecs(limited);
+      setLocals(savedLocals);
+      fillRoasterPreviews(savedLocals, setLocals, previewController.signal);
+    } else {
+      setWaiting(true);
+    }
     setReady(true);
     startMatchJob();
-    return subscribeMatchJob((state) => {
-      if (state.recommendations?.length) {
-        const next = limitBagsPerRoaster(state.recommendations);
-        setRecs(next);
-        setLocals(state.localRoasters);
-        setWaiting(false);
-        setError(null);
-        return;
-      }
-      if (state.error) {
-        setError(state.error);
-        setWaiting(false);
-      }
-    });
+    const unsubscribe = listenForBags();
+    return () => {
+      previewController.abort();
+      unsubscribe();
+    };
   }, []);
 
   if (!ready) {

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { MATCH_CACHE_VERSION } from "@/lib/cache-version";
 
 export type SwrStatus = "fresh" | "stale" | "miss" | "expired";
 
@@ -16,14 +17,19 @@ interface SwrStore {
 
 const globalForSwr = globalThis as typeof globalThis & {
   __coffeeFinderSwr?: SwrStore;
+  __coffeeFinderSwrVersion?: string;
 };
 
 function store(): SwrStore {
-  if (!globalForSwr.__coffeeFinderSwr) {
+  if (
+    !globalForSwr.__coffeeFinderSwr ||
+    globalForSwr.__coffeeFinderSwrVersion !== MATCH_CACHE_VERSION
+  ) {
     globalForSwr.__coffeeFinderSwr = {
       memory: new Map(),
       inflight: new Map(),
     };
+    globalForSwr.__coffeeFinderSwrVersion = MATCH_CACHE_VERSION;
   }
   return globalForSwr.__coffeeFinderSwr;
 }
@@ -92,6 +98,15 @@ export async function writeSwr<T>(key: string, value: T) {
   await writeDisk(key, entry);
 }
 
+export async function evictSwr(key: string) {
+  store().memory.delete(key);
+  try {
+    await unlink(cachePath(key));
+  } catch {
+    // already gone
+  }
+}
+
 export async function loadOnce<T>(
   key: string,
   load: () => Promise<T>,
@@ -148,16 +163,19 @@ export async function readThroughSwr<T>({
 }): Promise<{ value: T; status: SwrStatus }> {
   const hit = await peekSwr<T>(key, softMs, hardMs);
   if (hit.status === "fresh" || hit.status === "stale") {
-    if (hit.status === "stale") {
-      scheduleBackground(async () => {
-        const next = await loadOnce(key, refresh ?? load);
-        if (isReusable(next)) {
-          await writeSwr(key, next);
-          console.log(`[cache] refreshed ${key}`);
-        }
-      });
+    if (isReusable(hit.value)) {
+      if (hit.status === "stale") {
+        scheduleBackground(async () => {
+          const next = await loadOnce(key, refresh ?? load);
+          if (isReusable(next)) {
+            await writeSwr(key, next);
+            console.log(`[cache] refreshed ${key}`);
+          }
+        });
+      }
+      return { value: hit.value, status: hit.status };
     }
-    return { value: hit.value, status: hit.status };
+    await evictSwr(key);
   }
 
   const value = await loadOnce(key, load);

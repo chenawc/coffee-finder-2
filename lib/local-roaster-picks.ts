@@ -136,6 +136,33 @@ function isPrivateHostname(hostname: string) {
   );
 }
 
+function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function publicImageUrl(raw: string, base: string) {
+  try {
+    const url = new URL(raw, base);
+    if (url.protocol === "http:") {
+      url.protocol = "https:";
+    }
+    if (url.protocol !== "https:" || isPrivateHostname(url.hostname)) {
+      return null;
+    }
+    const path = url.pathname.toLowerCase();
+    if (
+      path.includes("favicon") ||
+      path.includes("apple-touch-icon") ||
+      /\/icon[_-]/.test(path)
+    ) {
+      return null;
+    }
+    return sanitizeHttpUrl(url.toString());
+  } catch {
+    return null;
+  }
+}
+
 function metaContent(html: string, property: string) {
   const quoted = property.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const patterns = [
@@ -157,7 +184,57 @@ function metaContent(html: string, property: string) {
   return null;
 }
 
-async function fetchOpenGraphImage(pageUrl: string) {
+function linkHref(html: string, rel: string) {
+  const quoted = rel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const patterns = [
+    new RegExp(
+      `<link[^>]+rel=["'][^"']*${quoted}[^"']*["'][^>]+href=["']([^"']+)["']`,
+      "i",
+    ),
+    new RegExp(
+      `<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*${quoted}[^"']*["']`,
+      "i",
+    ),
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    if (match?.[1]) {
+      return match[1].trim();
+    }
+  }
+  return null;
+}
+
+function jsonLdImage(html: string) {
+  const blocks = html.matchAll(
+    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+  );
+  for (const block of blocks) {
+    try {
+      const data: unknown = JSON.parse(block[1] ?? "");
+      const rows = Array.isArray(data) ? data : [data];
+      for (const row of rows) {
+        if (!row || typeof row !== "object") {
+          continue;
+        }
+        const image = (row as { image?: unknown }).image;
+        const raw = Array.isArray(image)
+          ? image[0]
+          : image && typeof image === "object"
+            ? (image as { url?: unknown }).url
+            : image;
+        if (typeof raw === "string" && raw.trim()) {
+          return raw.trim();
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+async function fetchWebsitePreviewImage(pageUrl: string) {
   try {
     const parsed = new URL(pageUrl);
     if (
@@ -180,20 +257,22 @@ async function fetchOpenGraphImage(pageUrl: string) {
       return null;
     }
 
-    const html = (await response.text()).slice(0, 80_000);
+    const html = (await response.text()).slice(0, 200_000);
     const image =
       metaContent(html, "og:image") ||
       metaContent(html, "og:image:url") ||
-      metaContent(html, "twitter:image");
-    return sanitizeHttpUrl(image ? new URL(image, response.url).toString() : null);
+      metaContent(html, "twitter:image") ||
+      jsonLdImage(html) ||
+      linkHref(html, "image_src");
+    return image ? publicImageUrl(image, response.url) : null;
   } catch {
     return null;
   }
 }
 
-async function lookupNominatimExtras(name: string, city: City) {
+async function lookupNominatimWebsite(name: string, city: City) {
   const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.searchParams.set("q", `${name} coffee roaster ${city.name}`);
+  url.searchParams.set("q", `${name} ${city.name}`);
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("limit", "1");
   url.searchParams.set("extratags", "1");
@@ -208,53 +287,16 @@ async function lookupNominatimExtras(name: string, city: City) {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
-      return { websiteUrl: null, imageUrl: null };
+      return null;
     }
 
     const rows = (await response.json()) as Array<{
       extratags?: Record<string, string>;
     }>;
     const tags = rows[0]?.extratags;
-    return {
-      websiteUrl: sanitizeHttpUrl(
-        tags?.website || tags?.["contact:website"] || null,
-      ),
-      imageUrl: sanitizeHttpUrl(tags?.image || null),
-    };
-  } catch {
-    return { websiteUrl: null, imageUrl: null };
-  }
-}
-
-async function lookupWikimediaImage(name: string, city: City) {
-  const url = new URL("https://commons.wikimedia.org/w/api.php");
-  url.searchParams.set("action", "query");
-  url.searchParams.set("format", "json");
-  url.searchParams.set("origin", "*");
-  url.searchParams.set("list", "search");
-  url.searchParams.set("srnamespace", "6");
-  url.searchParams.set("srlimit", "1");
-  url.searchParams.set("srsearch", `${name} coffee ${city.name}`);
-
-  try {
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": "coffee-finder/0.1 (roaster photo lookup)",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!response.ok) {
-      return null;
-    }
-    const data = (await response.json()) as {
-      query?: { search?: Array<{ title?: string }> };
-    };
-    const title = data.query?.search?.[0]?.title?.replace(/^File:/i, "").trim();
-    if (!title) {
-      return null;
-    }
-    return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(title)}?width=640`;
+    return sanitizeHttpUrl(
+      tags?.website || tags?.["contact:website"] || null,
+    );
   } catch {
     return null;
   }
@@ -264,30 +306,27 @@ export async function enrichLocalRoasterPicks(
   picks: LocalRoasterRecommendation[],
   city: City,
 ): Promise<LocalRoasterRecommendation[]> {
+  const withSites: LocalRoasterRecommendation[] = [];
+  let nominatimCalls = 0;
+
+  for (const pick of picks) {
+    let websiteUrl = pick.websiteUrl;
+    if (!websiteUrl) {
+      if (nominatimCalls > 0) {
+        await wait(1100);
+      }
+      websiteUrl = await lookupNominatimWebsite(pick.roasterName, city);
+      nominatimCalls += 1;
+    }
+    withSites.push({ ...pick, websiteUrl });
+  }
+
   return Promise.all(
-    picks.map(async (pick) => {
-      let websiteUrl = pick.websiteUrl;
-      let imageUrl = pick.imageUrl;
-
-      if (!websiteUrl || !imageUrl) {
-        const extras = await lookupNominatimExtras(pick.roasterName, city);
-        websiteUrl = websiteUrl || extras.websiteUrl;
-        imageUrl = imageUrl || extras.imageUrl;
-      }
-
-      if (!imageUrl && websiteUrl) {
-        imageUrl = await fetchOpenGraphImage(websiteUrl);
-      }
-
-      if (!imageUrl) {
-        imageUrl = await lookupWikimediaImage(pick.roasterName, city);
-      }
-
-      return {
-        ...pick,
-        websiteUrl,
-        imageUrl,
-      };
-    }),
+    withSites.map(async (pick) => ({
+      ...pick,
+      imageUrl: pick.websiteUrl
+        ? await fetchWebsitePreviewImage(pick.websiteUrl)
+        : pick.imageUrl,
+    })),
   );
 }

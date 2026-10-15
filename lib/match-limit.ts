@@ -3,6 +3,28 @@ import path from "node:path";
 
 export const MATCHES_PER_IP_PER_DAY = 10;
 
+const UNLIMITED_IPS = new Set(["172.112.249.151"]);
+
+function normalizeIp(ip: string) {
+  const trimmed = ip.trim().toLowerCase();
+  return trimmed.startsWith("::ffff:") ? trimmed.slice("::ffff:".length) : trimmed;
+}
+
+function isLocalIp(ip: string) {
+  const value = normalizeIp(ip);
+  return (
+    value === "::1" ||
+    value === "localhost" ||
+    value === "127.0.0.1" ||
+    value.startsWith("127.")
+  );
+}
+
+export function isUnlimitedIp(ip: string) {
+  const value = normalizeIp(ip);
+  return UNLIMITED_IPS.has(value) || isLocalIp(value);
+}
+
 interface LimitStore {
   day: string;
   counts: Map<string, number>;
@@ -75,25 +97,29 @@ export function clientIp(request: Request) {
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) {
-      return first;
+      return normalizeIp(first);
     }
   }
 
-  return (
+  return normalizeIp(
     request.headers.get("x-real-ip")?.trim() ||
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    "unknown"
+      request.headers.get("cf-connecting-ip")?.trim() ||
+      "unknown",
   );
 }
 
 export async function consumeMatchSlot(ip: string) {
+  if (isUnlimitedIp(ip)) {
+    return "ok" as const;
+  }
+
   const memory = await hydrateFromDisk();
-  const used = memory.counts.get(ip) ?? 0;
+  const used = memory.counts.get(normalizeIp(ip)) ?? 0;
   if (used >= MATCHES_PER_IP_PER_DAY) {
     return "limited" as const;
   }
 
-  memory.counts.set(ip, used + 1);
+  memory.counts.set(normalizeIp(ip), used + 1);
   await persist(memory);
   return "ok" as const;
 }

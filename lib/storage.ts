@@ -1,3 +1,10 @@
+import { CLIENT_CACHE_EPOCH } from "@/lib/cache-version";
+import {
+  hasPlaceholderRecommendations,
+  isPlaceholderLocalRoaster,
+  isPlaceholderRecommendation,
+  isPlaceholderTasteMatch,
+} from "@/lib/placeholder-cache";
 import type {
   AdventureId,
   BrewMethodId,
@@ -18,6 +25,16 @@ export const ADVENTURE_STORAGE_KEY = "coffee-finder-adventure";
 export const TASTE_MATCH_STORAGE_KEY = "coffee-finder-taste-match";
 export const RECOMMENDATIONS_STORAGE_KEY = "coffee-finder-recommendations";
 export const LOCAL_ROASTERS_STORAGE_KEY = "coffee-finder-local-roasters";
+export const STORAGE_EPOCH_KEY = "coffee-finder-storage-epoch";
+
+function ensureStorageEpoch() {
+  if (sessionStorage.getItem(STORAGE_EPOCH_KEY) === CLIENT_CACHE_EPOCH) {
+    return;
+  }
+  sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
+  sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
+  sessionStorage.setItem(STORAGE_EPOCH_KEY, CLIENT_CACHE_EPOCH);
+}
 
 export function loadCity(): City | null {
   const raw = sessionStorage.getItem(CITY_STORAGE_KEY);
@@ -97,6 +114,7 @@ export function saveAdventure(adventure: AdventureId) {
 }
 
 export function loadTasteProfile(): TasteProfile | null {
+  ensureStorageEpoch();
   const flavor = loadFlavor();
   const brewMethod = loadBrewMethod();
   const milk = loadMilkPreference();
@@ -110,6 +128,7 @@ export function loadTasteProfile(): TasteProfile | null {
 }
 
 export function loadTasteMatch(): TasteMatch | null {
+  ensureStorageEpoch();
   const raw = sessionStorage.getItem(TASTE_MATCH_STORAGE_KEY);
   if (!raw) {
     return null;
@@ -117,7 +136,8 @@ export function loadTasteMatch(): TasteMatch | null {
 
   try {
     const saved = JSON.parse(raw) as TasteMatch;
-    if (!saved?.summary || !saved.attributes) {
+    if (!saved?.summary || !saved.attributes || isPlaceholderTasteMatch(saved)) {
+      sessionStorage.removeItem(TASTE_MATCH_STORAGE_KEY);
       return null;
     }
     return saved;
@@ -128,6 +148,9 @@ export function loadTasteMatch(): TasteMatch | null {
 }
 
 export function saveTasteMatch(match: TasteMatch) {
+  if (isPlaceholderTasteMatch(match)) {
+    return;
+  }
   sessionStorage.setItem(TASTE_MATCH_STORAGE_KEY, JSON.stringify(match));
 }
 
@@ -148,6 +171,9 @@ function isRecommendation(value: unknown): value is CoffeeRecommendation {
     (rec.roasterLocation === undefined ||
       rec.roasterLocation === null ||
       typeof rec.roasterLocation === "string") &&
+    (rec.websiteUrl === undefined ||
+      rec.websiteUrl === null ||
+      typeof rec.websiteUrl === "string") &&
     (rec.source === "shopify" ||
       rec.source === "website" ||
       rec.source === "in_store")
@@ -155,6 +181,7 @@ function isRecommendation(value: unknown): value is CoffeeRecommendation {
 }
 
 export function loadRecommendations(): CoffeeRecommendation[] | null {
+  ensureStorageEpoch();
   const raw = sessionStorage.getItem(RECOMMENDATIONS_STORAGE_KEY);
   if (!raw) {
     return null;
@@ -169,8 +196,13 @@ export function loadRecommendations(): CoffeeRecommendation[] | null {
     const valid = recommendations.filter(isRecommendation).map((rec) => ({
       ...rec,
       roasterLocation: rec.roasterLocation ?? null,
+      websiteUrl: rec.websiteUrl ?? null,
     }));
-    return valid.length ? valid : null;
+    if (!valid.length || valid.some(isPlaceholderRecommendation)) {
+      sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
+      return null;
+    }
+    return valid;
   } catch {
     sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
     return null;
@@ -178,6 +210,10 @@ export function loadRecommendations(): CoffeeRecommendation[] | null {
 }
 
 export function saveRecommendations(recommendations: CoffeeRecommendation[]) {
+  if (hasPlaceholderRecommendations(recommendations)) {
+    return;
+  }
+  ensureStorageEpoch();
   sessionStorage.setItem(
     RECOMMENDATIONS_STORAGE_KEY,
     JSON.stringify({ recommendations }),
@@ -210,6 +246,7 @@ function isLocalRoaster(
 }
 
 export function loadLocalRoasters(): LocalRoasterRecommendation[] | null {
+  ensureStorageEpoch();
   const raw = sessionStorage.getItem(LOCAL_ROASTERS_STORAGE_KEY);
   if (!raw) {
     return null;
@@ -227,6 +264,10 @@ export function loadLocalRoasters(): LocalRoasterRecommendation[] | null {
       imageUrl: roaster.imageUrl ?? null,
       websiteUrl: roaster.websiteUrl ?? null,
     }));
+    if (valid.some(isPlaceholderLocalRoaster)) {
+      sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
+      return [];
+    }
     return valid;
   } catch {
     sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
@@ -235,6 +276,10 @@ export function loadLocalRoasters(): LocalRoasterRecommendation[] | null {
 }
 
 export function saveLocalRoasters(localRoasters: LocalRoasterRecommendation[]) {
+  if (localRoasters.some(isPlaceholderLocalRoaster)) {
+    return;
+  }
+  ensureStorageEpoch();
   sessionStorage.setItem(
     LOCAL_ROASTERS_STORAGE_KEY,
     JSON.stringify({ localRoasters }),

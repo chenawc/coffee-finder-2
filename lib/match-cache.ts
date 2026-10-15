@@ -1,6 +1,15 @@
 import type { LocalRoaster } from "@/lib/local-roasters";
 import type { CatalogCandidate } from "@/lib/shopify-catalog";
+import { MATCH_CACHE_VERSION } from "@/lib/cache-version";
 import {
+  hasPlaceholderRecommendations,
+  isPlaceholderLocalRoaster,
+  isPlaceholderRecommendation,
+  isPlaceholderShopName,
+  isPlaceholderTasteMatch,
+} from "@/lib/placeholder-cache";
+import {
+  evictSwr,
   peekSwr,
   readThroughSwr,
   scheduleBackground,
@@ -15,7 +24,7 @@ import type {
   TasteProfile,
 } from "@/lib/types";
 
-export const MATCH_CACHE_VERSION = "v1";
+export { MATCH_CACHE_VERSION };
 
 export const CITY_ROASTER_SOFT_MS = 30 * 24 * 60 * 60 * 1000;
 export const CITY_ROASTER_HARD_MS = 60 * 24 * 60 * 60 * 1000;
@@ -75,11 +84,21 @@ export function isCachedMatch(value: unknown): value is CachedMatchResult {
     return false;
   }
   const result = value as Partial<CachedMatchResult>;
+  if (
+    !result.match ||
+    typeof result.match.summary !== "string" ||
+    !result.match.summary.trim() ||
+    isPlaceholderTasteMatch(result.match) ||
+    !Array.isArray(result.recommendations) ||
+    result.recommendations.length === 0 ||
+    !Array.isArray(result.localRoasters)
+  ) {
+    return false;
+  }
+
   return (
-    !!result.match &&
-    Array.isArray(result.recommendations) &&
-    result.recommendations.length > 0 &&
-    Array.isArray(result.localRoasters)
+    !hasPlaceholderRecommendations(result.recommendations) &&
+    !result.localRoasters.some(isPlaceholderLocalRoaster)
   );
 }
 
@@ -94,6 +113,9 @@ export async function peekMatchResult(city: City, profile: TasteProfile) {
     isCachedMatch(hit.value)
   ) {
     return { status: hit.status, value: hit.value };
+  }
+  if (hit.status === "fresh" || hit.status === "stale") {
+    await evictSwr(matchResultCacheKey(city, profile));
   }
   return { status: hit.status as SwrStatus, value: null };
 }
@@ -162,7 +184,14 @@ export async function readCatalogBagsCache(city: City) {
     (hit.status === "fresh" || hit.status === "stale") &&
     isCachedCatalog(hit.value)
   ) {
-    return hit.value;
+    return {
+      queriedNames: hit.value.queriedNames.filter(
+        (name) => !isPlaceholderShopName(name),
+      ),
+      candidates: hit.value.candidates.filter(
+        (candidate) => !isPlaceholderRecommendation(candidate),
+      ),
+    };
   }
   return { queriedNames: [] as string[], candidates: [] as CatalogCandidate[] };
 }
@@ -171,8 +200,14 @@ export async function writeCatalogBagsCache(
   city: City,
   value: CachedCatalogBags,
 ) {
-  if (value.queriedNames.length === 0 && value.candidates.length === 0) {
+  const queriedNames = value.queriedNames.filter(
+    (name) => !isPlaceholderShopName(name),
+  );
+  const candidates = value.candidates.filter(
+    (candidate) => !isPlaceholderRecommendation(candidate),
+  );
+  if (queriedNames.length === 0 && candidates.length === 0) {
     return;
   }
-  await writeSwr(catalogBagsCacheKey(city), value);
+  await writeSwr(catalogBagsCacheKey(city), { queriedNames, candidates });
 }
