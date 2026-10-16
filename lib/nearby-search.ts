@@ -1,3 +1,4 @@
+import { omitChainShops } from "@/lib/chain-shops";
 import { suggestCityRoastersWithGemini } from "@/lib/gemini-city-roasters";
 import { NEARBY_RADIUS_MILES } from "@/lib/geo";
 import {
@@ -100,10 +101,11 @@ async function loadNearbyCoffeeOptions({
   const radiusMiles = NEARBY_RADIUS_MILES;
   await onProgress?.("map");
   const suggestionsPromise = suggestCityRoastersWithGemini(city, debug);
-  const { shops: mapped, status: shopStatus } = await readMapShopsCache(
+  const { shops: mappedShops, status: shopStatus } = await readMapShopsCache(
     city,
     () => findNearbyRoasters(city, radiusMiles, debug),
   );
+  const mapped = omitChainShops(mappedShops, (roaster) => roaster.name);
   debugNote(debug, "map shops cache", `${shopStatus} · ${mapped.length} shops`);
 
   await onProgress?.("bags");
@@ -116,11 +118,9 @@ async function loadNearbyCoffeeOptions({
 
   await onProgress?.("shops");
   const suggestions = await suggestionsPromise;
-  const roasters = addSuggestedRoasters(
-    mapped,
-    suggestions,
-    city,
-    radiusMiles,
+  const roasters = omitChainShops(
+    addSuggestedRoasters(mapped, suggestions, city, radiusMiles),
+    (roaster) => roaster.name,
   );
   debugNote(
     debug,

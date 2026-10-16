@@ -1,6 +1,7 @@
 "use client";
 
 import { CLIENT_CACHE_EPOCH } from "@/lib/cache-version";
+import { omitChainShops } from "@/lib/chain-shops";
 import {
   MATCH_PROGRESS_STEPS,
   matchProgressPercent,
@@ -231,11 +232,17 @@ async function runMatchJob({
           state = { ...state, match: event.match };
           emit();
         } else if (event.type === "done") {
-          const recommendations = (event.recommendations ?? []).filter(
-            (rec) => !isPlaceholderRecommendation(rec),
+          const recommendations = omitChainShops(
+            (event.recommendations ?? []).filter(
+              (rec) => !isPlaceholderRecommendation(rec),
+            ),
+            (rec) => rec.roasterName,
           );
-          const localRoasters = (event.localRoasters ?? []).filter(
-            (roaster) => !isPlaceholderLocalRoaster(roaster),
+          const localRoasters = omitChainShops(
+            (event.localRoasters ?? []).filter(
+              (roaster) => !isPlaceholderLocalRoaster(roaster),
+            ),
+            (roaster) => roaster.roasterName,
           );
           if (
             !event.match ||

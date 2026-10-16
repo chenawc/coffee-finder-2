@@ -1,3 +1,4 @@
+import { omitChainShops } from "@/lib/chain-shops";
 import {
   expandRecommendations,
   fallbackRecommendations,
@@ -21,10 +22,15 @@ export async function recommendCoffees({
   profile: TasteProfile;
   match: TasteMatch;
 }): Promise<CoffeeRecommendation[]> {
-  const { roasters, candidates } = await findNearbyCoffeeOptions({
+  const nearby = await findNearbyCoffeeOptions({
     city,
     profile,
   });
+  const roasters = omitChainShops(nearby.roasters, (roaster) => roaster.name);
+  const candidates = omitChainShops(
+    nearby.candidates,
+    (candidate) => candidate.roasterName,
+  );
 
   if (candidates.length === 0) {
     throw new Error("no bags popped up nearby. try another city?");
@@ -42,8 +48,11 @@ export async function recommendCoffees({
           localRoasters: localNames,
         });
 
-  return fillRoasterLocations(
-    expandRecommendations(recommendations, candidates, match),
-    city,
+  return omitChainShops(
+    await fillRoasterLocations(
+      expandRecommendations(recommendations, candidates, match),
+      city,
+    ),
+    (rec) => rec.roasterName,
   );
 }

@@ -1,3 +1,4 @@
+import { isChainShop, omitChainShops } from "@/lib/chain-shops";
 import type { LocalRoaster } from "@/lib/local-roasters";
 import type { CatalogCandidate } from "@/lib/shopify-catalog";
 import { MATCH_CACHE_VERSION } from "@/lib/cache-version";
@@ -102,17 +103,34 @@ export function isCachedMatch(value: unknown): value is CachedMatchResult {
   );
 }
 
+function withoutChainShops(result: CachedMatchResult): CachedMatchResult {
+  return {
+    ...result,
+    recommendations: omitChainShops(
+      result.recommendations,
+      (rec) => rec.roasterName,
+    ),
+    localRoasters: omitChainShops(
+      result.localRoasters,
+      (roaster) => roaster.roasterName,
+    ),
+  };
+}
+
 export async function peekMatchResult(city: City, profile: TasteProfile) {
   const hit = await peekSwr<CachedMatchResult>(
     matchResultCacheKey(city, profile),
     MATCH_RESULT_SOFT_MS,
     MATCH_RESULT_HARD_MS,
   );
-  if (
-    (hit.status === "fresh" || hit.status === "stale") &&
-    isCachedMatch(hit.value)
-  ) {
-    return { status: hit.status, value: hit.value };
+  if (hit.status === "fresh" || hit.status === "stale") {
+    const stripped =
+      hit.value && isCachedMatch(hit.value)
+        ? withoutChainShops(hit.value)
+        : null;
+    if (stripped && isCachedMatch(stripped)) {
+      return { status: hit.status, value: stripped };
+    }
   }
   if (hit.status === "fresh" || hit.status === "stale") {
     await evictSwr(matchResultCacheKey(city, profile));
@@ -125,10 +143,11 @@ export async function writeMatchResult(
   profile: TasteProfile,
   result: CachedMatchResult,
 ) {
-  if (!isCachedMatch(result)) {
+  const stripped = withoutChainShops(result);
+  if (!isCachedMatch(stripped)) {
     return;
   }
-  await writeSwr(matchResultCacheKey(city, profile), result);
+  await writeSwr(matchResultCacheKey(city, profile), stripped);
 }
 
 export { scheduleBackground };
@@ -171,7 +190,10 @@ export async function readMapShopsCache(
   if (!isMapShops(value)) {
     return { shops: [] as LocalRoaster[], status };
   }
-  return { shops: value, status };
+  return {
+    shops: omitChainShops(value, (roaster) => roaster.name),
+    status,
+  };
 }
 
 export async function readCatalogBagsCache(city: City) {
@@ -186,10 +208,12 @@ export async function readCatalogBagsCache(city: City) {
   ) {
     return {
       queriedNames: hit.value.queriedNames.filter(
-        (name) => !isPlaceholderShopName(name),
+        (name) => !isPlaceholderShopName(name) && !isChainShop(name),
       ),
       candidates: hit.value.candidates.filter(
-        (candidate) => !isPlaceholderRecommendation(candidate),
+        (candidate) =>
+          !isPlaceholderRecommendation(candidate) &&
+          !isChainShop(candidate.roasterName),
       ),
     };
   }
@@ -201,10 +225,12 @@ export async function writeCatalogBagsCache(
   value: CachedCatalogBags,
 ) {
   const queriedNames = value.queriedNames.filter(
-    (name) => !isPlaceholderShopName(name),
+    (name) => !isPlaceholderShopName(name) && !isChainShop(name),
   );
   const candidates = value.candidates.filter(
-    (candidate) => !isPlaceholderRecommendation(candidate),
+    (candidate) =>
+      !isPlaceholderRecommendation(candidate) &&
+      !isChainShop(candidate.roasterName),
   );
   if (queriedNames.length === 0 && candidates.length === 0) {
     return;

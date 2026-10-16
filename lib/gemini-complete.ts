@@ -164,6 +164,7 @@ Summary rules:
 - Include both shops with Catalog bags that you did not pick, and shops with no Catalog bags
 - Choose the shops most likely to fit their taste
 - Prefer specialty shops with a website
+- Skip national chain cafes
 - Do not invent roasters
 - For each: exact id, 1 short playful description of the shop, 1 short rationale for THEM
 - If the leftover-roaster list is empty, return an empty localRoasters array
@@ -302,6 +303,7 @@ Do two jobs:
 - Include both shops with Catalog bags that you did not pick, and shops with no Catalog bags
 - Choose the shops most likely to fit their taste
 - Prefer specialty shops with a website
+- Skip national chain cafes
 - Do not invent roasters
 - For each: exact id, 1 short playful description of the shop, 1 short rationale for THEM
 - If the leftover-roaster list is empty, return an empty localRoasters array

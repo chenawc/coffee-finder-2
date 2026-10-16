@@ -1,4 +1,5 @@
 import { CLIENT_CACHE_EPOCH } from "@/lib/cache-version";
+import { omitChainShops } from "@/lib/chain-shops";
 import {
   hasPlaceholderRecommendations,
   isPlaceholderLocalRoaster,
@@ -202,7 +203,12 @@ export function loadRecommendations(): CoffeeRecommendation[] | null {
       sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
       return null;
     }
-    return valid;
+    const independent = omitChainShops(valid, (rec) => rec.roasterName);
+    if (!independent.length) {
+      sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
+      return null;
+    }
+    return independent;
   } catch {
     sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
     return null;
@@ -268,7 +274,7 @@ export function loadLocalRoasters(): LocalRoasterRecommendation[] | null {
       sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
       return [];
     }
-    return valid;
+    return omitChainShops(valid, (roaster) => roaster.roasterName);
   } catch {
     sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
     return null;

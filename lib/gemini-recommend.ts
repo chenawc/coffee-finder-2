@@ -217,6 +217,7 @@ Every candidate is already from a roaster near the drinker.
 Prefer real whole-bean bags, not gear or drinks.
 Pick up to ${EXPANDED_BAG_COUNT} bags, ordered best match to weakest match.
 Prefer different roasters. Never pick more than 1 bag from the same roaster.
+Skip national chain cafes.
 If fewer than ${EXPANDED_BAG_COUNT} good matches exist, return fewer.
 
 Candidates:

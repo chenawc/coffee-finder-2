@@ -1,3 +1,4 @@
+import { isChainShop } from "@/lib/chain-shops";
 import type { CityRoasterSuggestion } from "@/lib/gemini-city-roasters";
 import {
   boundingBox,
@@ -99,6 +100,7 @@ export function addSuggestedRoasters(
 ): LocalRoaster[] {
   const extras = suggestions.flatMap((suggestion) => {
     if (
+      isChainShop(suggestion.name) ||
       mapped.some((roaster) =>
         namesLooselySimilar(roaster.name, suggestion.name),
       )
@@ -399,7 +401,9 @@ export async function findNearbyRoasters(
     debugNote(debug, "overpass", overpassDetail);
   }
 
-  return uniqueByName([...overpassHits, ...photonResult.roasters]);
+  return uniqueByName([...overpassHits, ...photonResult.roasters]).filter(
+    (roaster) => !isChainShop(roaster.name),
+  );
 }
 
 export async function findLocalRoasters(city: City) {

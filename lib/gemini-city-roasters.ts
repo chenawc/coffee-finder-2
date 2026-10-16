@@ -1,3 +1,4 @@
+import { isChainShop, omitChainShops } from "@/lib/chain-shops";
 import { generateGeminiJson } from "@/lib/gemini";
 import {
   CITY_ROASTER_HARD_MS,
@@ -49,7 +50,7 @@ export function parseCityRoasterSuggestions(raw: string): CityRoasterSuggestion[
       continue;
     }
     const name = asString((row as { name?: unknown }).name);
-    if (!name || seen.has(name.toLowerCase())) {
+    if (!name || isChainShop(name) || seen.has(name.toLowerCase())) {
       continue;
     }
     seen.add(name.toLowerCase());
@@ -71,6 +72,7 @@ function buildCityRoasterPrompt(city: City) {
 List the top ${CITY_ROASTER_SUGGESTION_COUNT} real coffee roasters that roast or have a shop in or very near ${city.label}.
 Use the common public name a shopper would search, like "Be Bright Coffee" or "Intelligentsia Coffee".
 Prefer local or regional roasters over huge national chains.
+Never include chain brands with many locations, such as Starbucks, Peet's, Dunkin, Dutch Bros, Blue Bottle, Philz, or The Coffee Bean & Tea Leaf.
 Include a neighborhood or city if you know it.
 Do not invent shops. If you know fewer than ${CITY_ROASTER_SUGGESTION_COUNT} real ones, return fewer.
 Do not include cafes that only serve coffee and do not roast.`;
@@ -125,5 +127,5 @@ export async function suggestCityRoastersWithGemini(
   logMatchSection(`city-50 cache (${city.label})`, [
     `${status} · ${value.length} names`,
   ]);
-  return value;
+  return omitChainShops(value, (suggestion) => suggestion.name);
 }

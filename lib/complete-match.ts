@@ -1,3 +1,4 @@
+import { omitChainShops } from "@/lib/chain-shops";
 import { pickBagsAndLeftoversWithGemini } from "@/lib/gemini-complete";
 import { matchTasteWithGemini } from "@/lib/gemini-match";
 import {
@@ -56,7 +57,11 @@ async function runLiveMatch({
     });
 
     const [match, nearby] = await Promise.all([tastePromise, nearbyPromise]);
-    const { roasters, candidates } = nearby;
+    const roasters = omitChainShops(nearby.roasters, (roaster) => roaster.name);
+    const candidates = omitChainShops(
+      nearby.candidates,
+      (candidate) => candidate.roasterName,
+    );
 
     if (candidates.length === 0) {
       console.error("[match debug]", debug.join("\n"));
@@ -88,10 +93,21 @@ async function runLiveMatch({
     );
 
     await onProgress?.("details");
-    const [recommendations, localRoasters] = await Promise.all([
+    const [locatedBags, locatedLocals] = await Promise.all([
       fillRoasterLocations(picked.recommendations, city),
       enrichLocalRoasterPicks(picked.localRoasters, city),
     ]);
+    const recommendations = omitChainShops(
+      locatedBags,
+      (rec) => rec.roasterName,
+    );
+    const localRoasters = omitChainShops(
+      locatedLocals,
+      (roaster) => roaster.roasterName,
+    );
+    if (recommendations.length === 0) {
+      throw new Error(PUBLIC_ERRORS.noBags);
+    }
     return {
       match,
       recommendations,

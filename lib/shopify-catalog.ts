@@ -1,3 +1,4 @@
+import { isChainShop } from "@/lib/chain-shops";
 import { countryToIso } from "@/lib/country";
 import { sanitizeHttpUrl, type LocalRoaster } from "@/lib/local-roasters";
 import { debugNote, formatCause, type MatchDebug } from "@/lib/match-debug";
@@ -243,6 +244,9 @@ export function uniqueCandidates(candidates: CatalogCandidate[]) {
   const unique: CatalogCandidate[] = [];
 
   for (const candidate of candidates) {
+    if (isChainShop(candidate.roasterName)) {
+      continue;
+    }
     const key = `${candidate.roasterName.toLowerCase()}::${candidate.productName.toLowerCase()}`;
     if (seen.has(key)) {
       continue;
@@ -413,6 +417,9 @@ export function keepNearbyCandidates(
 ) {
   return uniqueCandidates(
     candidates.filter((candidate) => {
+      if (isChainShop(candidate.roasterName)) {
+        return false;
+      }
       const nearby = roasters.find((roaster) =>
         namesSimilar(roaster.name, candidate.roasterName),
       );
