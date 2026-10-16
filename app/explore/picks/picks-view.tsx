@@ -134,19 +134,12 @@ function RecommendationCard({ rec }: { rec: CoffeeRecommendation }) {
   );
 }
 
-function localLink(roaster: LocalRoasterRecommendation) {
-  if (roaster.websiteUrl) {
-    return { href: roaster.websiteUrl, label: "visit site" };
-  }
-
+function localMapsUrl(roaster: LocalRoasterRecommendation) {
   const city = loadCity();
   const query = [roaster.roasterName, roaster.location || city?.label]
     .filter(Boolean)
     .join(" ");
-  return {
-    href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`,
-    label: "find this roaster",
-  };
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
 function fillRoasterPreviews(
@@ -199,7 +192,7 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
   useEffect(() => {
     setImageFailed(false);
   }, [roaster.imageUrl]);
-  const link = localLink(roaster);
+  const mapsHref = localMapsUrl(roaster);
   const roasterName = (
     <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-terracotta">
       {roaster.roasterName}
@@ -209,7 +202,7 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
   return (
     <article className="w-44 shrink-0 snap-start sm:w-48">
       <a
-        href={link.href}
+        href={mapsHref}
         target="_blank"
         rel="noopener noreferrer"
         className="block overflow-hidden rounded-2xl border border-[#2c1810]/10 bg-white/70 shadow-sm"
@@ -258,12 +251,12 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
           {roaster.rationale}
         </p>
         <a
-          href={link.href}
+          href={mapsHref}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-3 inline-flex rounded-full bg-terracotta px-3.5 py-1.5 font-sans text-xs font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
         >
-          {link.label}
+          find this roaster
         </a>
       </div>
     </article>
