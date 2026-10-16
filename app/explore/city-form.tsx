@@ -216,7 +216,7 @@ export default function CityForm() {
         </p>
       ) : (
         <p className="mt-3 text-sm text-foreground/45">
-          currently limited to la, sf, denver, nyc, portland, seattle, and sd.
+          currently limited to los angeles and san francisco only
         </p>
       )}
 

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { limitBagsPerRoaster } from "@/lib/bag-limits";
 import {
   getMatchJobState,
+  matchJobKey,
   startMatchJob,
   subscribeMatchJob,
 } from "@/lib/match-job";
@@ -271,33 +272,50 @@ export default function PicksView() {
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [cityLabel, setCityLabel] = useState<string | null>(null);
 
   useEffect(() => {
     const profile = loadTasteProfile();
+    const city = loadCity();
     setTags(profile ? tasteProfileTags(profile) : []);
+    setCityLabel(city?.name ?? null);
 
+    const currentKey =
+      city && profile ? matchJobKey(city, profile) : null;
     const saved = loadRecommendations();
     const limited = saved ? limitBagsPerRoaster(saved) : saved;
     const job = getMatchJobState();
-    const jobPending = Boolean(job.key && !job.done && !job.error);
+    const jobIsCurrent = Boolean(currentKey && job.key === currentKey);
+    const jobPending = Boolean(jobIsCurrent && !job.done && !job.error);
+    const live = jobIsCurrent
+      ? (job.recommendations ?? []).filter(
+          (rec) => !isPlaceholderRecommendation(rec),
+        )
+      : [];
 
     const previewController = new AbortController();
+    const showBags = (
+      bags: CoffeeRecommendation[],
+      locals: LocalRoasterRecommendation[],
+    ) => {
+      const next = limitBagsPerRoaster(bags);
+      setRecs(next);
+      setLocals(locals);
+      fillRoasterPreviews(locals, setLocals, previewController.signal);
+      setWaiting(false);
+      setError(null);
+    };
+
     const listenForBags = () =>
       subscribeMatchJob((state) => {
-        const live = (state.recommendations ?? []).filter(
+        if (currentKey && state.key && state.key !== currentKey) {
+          return;
+        }
+        const incoming = (state.recommendations ?? []).filter(
           (rec) => !isPlaceholderRecommendation(rec),
         );
-        if (live.length) {
-          const next = limitBagsPerRoaster(live);
-          setRecs(next);
-          setLocals(state.localRoasters);
-          fillRoasterPreviews(
-            state.localRoasters,
-            setLocals,
-            previewController.signal,
-          );
-          setWaiting(false);
-          setError(null);
+        if (incoming.length) {
+          showBags(incoming, state.localRoasters);
           return;
         }
         if (state.error) {
@@ -306,16 +324,16 @@ export default function PicksView() {
         }
       });
 
-    if (limited && !jobPending) {
+    const readyBags = live.length ? live : limited && !jobPending ? limited : null;
+
+    if (readyBags && !jobPending) {
       const savedLocals = loadLocalRoasters() ?? [];
-      setRecs(limited);
-      setLocals(savedLocals);
-      fillRoasterPreviews(savedLocals, setLocals, previewController.signal);
+      showBags(readyBags, savedLocals);
       setReady(true);
-      if (saved && limited.length !== saved.length) {
+      if (saved && limited && limited.length !== saved.length) {
         saveRecommendations(limited);
       }
-      if (limited.every((rec) => rec.roasterLocation)) {
+      if (readyBags.every((rec) => rec.roasterLocation)) {
         return () => previewController.abort();
       }
 
@@ -324,8 +342,8 @@ export default function PicksView() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          names: limited.map((rec) => rec.roasterName),
-          city: loadCity(),
+          names: readyBags.map((rec) => rec.roasterName),
+          city,
         }),
         signal: controller.signal,
       })
@@ -337,7 +355,7 @@ export default function PicksView() {
             locations?: Record<string, string | null>;
           };
           const locations = data.locations ?? {};
-          const updated = limited.map((rec) => ({
+          const updated = readyBags.map((rec) => ({
             ...rec,
             roasterLocation:
               rec.roasterLocation || locations[rec.roasterName] || null,
@@ -357,14 +375,7 @@ export default function PicksView() {
       };
     }
 
-    if (limited) {
-      const savedLocals = loadLocalRoasters() ?? [];
-      setRecs(limited);
-      setLocals(savedLocals);
-      fillRoasterPreviews(savedLocals, setLocals, previewController.signal);
-    } else {
-      setWaiting(true);
-    }
+    setWaiting(true);
     setReady(true);
     startMatchJob();
     const unsubscribe = listenForBags();
@@ -390,9 +401,10 @@ export default function PicksView() {
         />
         <p className="mt-6 font-display text-2xl font-semibold tracking-wide text-foreground">
           still digging up bags
+          {cityLabel ? ` near ${cityLabel.toLowerCase()}` : ""}
         </p>
         <p className="mt-3 text-base text-foreground/60">
-          hang tight, we already got ur vibe
+          hang tight, we only show shops for this city
         </p>
       </main>
     );

@@ -32,9 +32,48 @@ function ensureStorageEpoch() {
   if (sessionStorage.getItem(STORAGE_EPOCH_KEY) === CLIENT_CACHE_EPOCH) {
     return;
   }
+  clearMatchResults();
+  sessionStorage.setItem(STORAGE_EPOCH_KEY, CLIENT_CACHE_EPOCH);
+}
+
+function resultsScopeKey(city: City | null, profile: TasteProfile | null) {
+  if (!city || !profile) {
+    return null;
+  }
+  return [
+    city.id,
+    city.latitude.toFixed(2),
+    city.longitude.toFixed(2),
+    profile.flavor,
+    profile.brewMethod,
+    profile.milk,
+    profile.adventure,
+  ].join(":");
+}
+
+function currentResultsScopeKey() {
+  return resultsScopeKey(loadCity(), loadTasteProfile());
+}
+
+function isCurrentResultsScope(value: unknown) {
+  const current = currentResultsScopeKey();
+  return Boolean(current) && value === current;
+}
+
+export function clearMatchResults() {
   sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
   sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
-  sessionStorage.setItem(STORAGE_EPOCH_KEY, CLIENT_CACHE_EPOCH);
+}
+
+function sameCity(left: City | null, right: City) {
+  if (!left) {
+    return false;
+  }
+  return (
+    left.id === right.id &&
+    left.latitude.toFixed(2) === right.latitude.toFixed(2) &&
+    left.longitude.toFixed(2) === right.longitude.toFixed(2)
+  );
 }
 
 export function loadCity(): City | null {
@@ -53,7 +92,11 @@ export function loadCity(): City | null {
 }
 
 export function saveCity(city: City) {
+  const previous = loadCity();
   sessionStorage.setItem(CITY_STORAGE_KEY, JSON.stringify(city));
+  if (!sameCity(previous, city)) {
+    clearMatchResults();
+  }
 }
 
 export function loadFlavor(): FlavorId | null {
@@ -189,8 +232,15 @@ export function loadRecommendations(): CoffeeRecommendation[] | null {
   }
 
   try {
-    const saved = JSON.parse(raw) as { recommendations?: unknown };
-    const recommendations = saved?.recommendations;
+    const saved = JSON.parse(raw) as {
+      recommendations?: unknown;
+      scopeKey?: unknown;
+    };
+    if (!isCurrentResultsScope(saved?.scopeKey)) {
+      sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
+      return null;
+    }
+    const recommendations = saved.recommendations;
     if (!Array.isArray(recommendations) || recommendations.length === 0) {
       return null;
     }
@@ -219,10 +269,14 @@ export function saveRecommendations(recommendations: CoffeeRecommendation[]) {
   if (hasPlaceholderRecommendations(recommendations)) {
     return;
   }
+  const scopeKey = currentResultsScopeKey();
+  if (!scopeKey) {
+    return;
+  }
   ensureStorageEpoch();
   sessionStorage.setItem(
     RECOMMENDATIONS_STORAGE_KEY,
-    JSON.stringify({ recommendations }),
+    JSON.stringify({ scopeKey, recommendations }),
   );
 }
 
@@ -259,8 +313,15 @@ export function loadLocalRoasters(): LocalRoasterRecommendation[] | null {
   }
 
   try {
-    const saved = JSON.parse(raw) as { localRoasters?: unknown };
-    const localRoasters = saved?.localRoasters;
+    const saved = JSON.parse(raw) as {
+      localRoasters?: unknown;
+      scopeKey?: unknown;
+    };
+    if (!isCurrentResultsScope(saved?.scopeKey)) {
+      sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
+      return null;
+    }
+    const localRoasters = saved.localRoasters;
     if (!Array.isArray(localRoasters)) {
       return null;
     }
@@ -285,9 +346,13 @@ export function saveLocalRoasters(localRoasters: LocalRoasterRecommendation[]) {
   if (localRoasters.some(isPlaceholderLocalRoaster)) {
     return;
   }
+  const scopeKey = currentResultsScopeKey();
+  if (!scopeKey) {
+    return;
+  }
   ensureStorageEpoch();
   sessionStorage.setItem(
     LOCAL_ROASTERS_STORAGE_KEY,
-    JSON.stringify({ localRoasters }),
+    JSON.stringify({ scopeKey, localRoasters }),
   );
 }

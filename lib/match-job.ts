@@ -14,6 +14,7 @@ import {
 } from "@/lib/placeholder-cache";
 import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
 import {
+  clearMatchResults,
   loadCity,
   loadTasteProfile,
   saveLocalRoasters,
@@ -81,7 +82,7 @@ let state: MatchJobState = {
   done: false,
 };
 
-function jobKey(city: City, profile: TasteProfile) {
+export function matchJobKey(city: City, profile: TasteProfile) {
   return [
     CLIENT_CACHE_EPOCH,
     city.id,
@@ -125,7 +126,7 @@ export function startMatchJob() {
     return;
   }
 
-  const key = jobKey(city, profile);
+  const key = matchJobKey(city, profile);
   if (
     state.key === key &&
     controller &&
@@ -143,6 +144,10 @@ export function startMatchJob() {
   ) {
     emit();
     return;
+  }
+
+  if (state.key && state.key !== key) {
+    clearMatchResults();
   }
 
   controller?.abort();
