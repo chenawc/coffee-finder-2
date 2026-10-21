@@ -11,6 +11,7 @@ import {
   startMatchJob,
   subscribeMatchJob,
 } from "@/lib/match-job";
+import { MATCH_PROGRESS_STEPS } from "@/lib/match-progress";
 import { isPlaceholderRecommendation } from "@/lib/placeholder-cache";
 import { tasteProfileTags } from "@/lib/profile-labels";
 import {
@@ -325,6 +326,13 @@ export default function PicksView() {
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [cityLabel, setCityLabel] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ percent: number; label: string }>(
+    () =>
+      getMatchJobState().progress ?? {
+        percent: 8,
+        label: MATCH_PROGRESS_STEPS[0].label,
+      },
+  );
 
   useEffect(() => {
     const profile = loadTasteProfile();
@@ -370,6 +378,9 @@ export default function PicksView() {
       subscribeMatchJob((state) => {
         if (currentKey && state.key && state.key !== currentKey) {
           return;
+        }
+        if (state.progress) {
+          setProgress(state.progress);
         }
         const incoming = (state.recommendations ?? []).filter(
           (rec) => !isPlaceholderRecommendation(rec),
@@ -453,21 +464,37 @@ export default function PicksView() {
 
   if (waiting) {
     return (
-      <main className="flex w-full max-w-xl flex-col items-center self-center px-6 text-center">
+      <main className="flex w-full max-w-xl flex-col items-center justify-center self-center px-6 text-center">
         <Image
           src="/bunny-matching.png"
-          alt=""
-          width={240}
-          height={240}
-          className="h-auto w-36"
+          alt="A bunny asking a busy coffee roaster about beans"
+          width={640}
+          height={640}
+          priority
+          className="h-auto w-72 sm:w-96"
         />
-        <p className="mt-6 font-display text-2xl font-semibold tracking-wide text-foreground">
+        <h1 className="mt-6 font-display text-2xl font-semibold leading-snug tracking-wide text-foreground sm:text-3xl">
           still digging up bags
           {cityLabel ? ` near ${cityLabel.toLowerCase()}` : ""}
-        </p>
-        <p className="mt-3 text-base text-foreground/60">
-          hang tight, we only show shops for this city
-        </p>
+        </h1>
+        <div className="fixed bottom-8 left-1/2 z-10 w-[min(100%-3rem,18rem)] -translate-x-1/2">
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-[#ead9c4]"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            aria-label={progress.label}
+          >
+            <div
+              className="progress-fill h-full rounded-full bg-terracotta transition-[width] duration-500 ease-out"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+          <p className="mt-2 text-center text-sm text-foreground/55">
+            {progress.label}
+          </p>
+        </div>
       </main>
     );
   }
