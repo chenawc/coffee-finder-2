@@ -14,8 +14,8 @@ export default function GaPageviews() {
     }
     const timer = window.setInterval(() => {
       if (typeof window.gtag === "function") {
-        trackPageView(pathname);
         window.clearInterval(timer);
+        trackPageView(pathname);
       }
     }, 250);
     return () => window.clearInterval(timer);

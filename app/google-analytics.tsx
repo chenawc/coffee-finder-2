@@ -18,7 +18,7 @@ window.dataLayer = window.dataLayer || [];
 function gtag(){window.dataLayer.push(arguments);}
 window.gtag = gtag;
 gtag("js", new Date());
-gtag("config", ${JSON.stringify(id)}, { send_page_view: true });
+gtag("config", ${JSON.stringify(id)}, { send_page_view: false });
         `}
       </Script>
       <GaPageviews />

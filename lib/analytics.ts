@@ -32,11 +32,21 @@ function sessionContext(): EventParams {
   };
 }
 
+let lastPageViewKey = "";
+let lastPageViewAt = 0;
+
 export function trackPageView(path: string) {
   const id = clientGaId();
   if (!isGaId(id)) {
     return;
   }
+  const key = `${path}|${window.location.href}`;
+  const now = Date.now();
+  if (key === lastPageViewKey && now - lastPageViewAt < 1000) {
+    return;
+  }
+  lastPageViewKey = key;
+  lastPageViewAt = now;
   gtag("event", "page_view", {
     page_path: path,
     page_location: window.location.href,
