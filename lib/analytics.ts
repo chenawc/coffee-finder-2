@@ -6,6 +6,13 @@ export { GA_MEASUREMENT_ID, isGaId };
 type EventValue = string | number | boolean;
 type EventParams = Record<string, EventValue | undefined>;
 
+function clientGaId() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  return window.__GA_MEASUREMENT_ID || GA_MEASUREMENT_ID;
+}
+
 function gtag(...args: unknown[]) {
   if (typeof window === "undefined" || typeof window.gtag !== "function") {
     return;
@@ -26,23 +33,31 @@ function sessionContext(): EventParams {
 }
 
 export function trackPageView(path: string) {
-  if (!isGaId(GA_MEASUREMENT_ID)) {
+  const id = clientGaId();
+  if (!isGaId(id)) {
     return;
   }
   gtag("event", "page_view", {
     page_path: path,
     page_location: window.location.href,
     page_title: document.title,
+    send_to: id,
+    debug_mode:
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1",
   });
 }
 
 export function trackEvent(name: string, params?: EventParams) {
-  if (!isGaId(GA_MEASUREMENT_ID)) {
+  if (!isGaId(clientGaId())) {
     return;
   }
   gtag("event", name, {
     ...sessionContext(),
     ...params,
+    debug_mode:
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1",
   });
 }
 
@@ -72,5 +87,6 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
+    __GA_MEASUREMENT_ID?: string;
   }
 }
