@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
+import { trackEvent } from "@/lib/analytics";
 import { FLAVOR_OPTIONS } from "@/lib/flavors";
 import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadFlavor, saveFlavor } from "@/lib/storage";
@@ -26,6 +27,7 @@ export default function FlavorPicker() {
     }
 
     saveFlavor(selected);
+    trackEvent("quiz_continue", { quiz_step: "flavor", quiz_value: selected });
     router.push("/explore/process");
   }
 
@@ -38,6 +40,7 @@ export default function FlavorPicker() {
         onSelect={(id) => {
           setSelected(id);
           setError(null);
+          trackEvent("quiz_choice", { quiz_step: "flavor", quiz_value: id });
         }}
       />
       {error ? (

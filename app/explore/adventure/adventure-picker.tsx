@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
+import { trackEvent } from "@/lib/analytics";
 import { ADVENTURE_OPTIONS } from "@/lib/adventure";
 import { startMatchJob } from "@/lib/match-job";
 import { usePrefetchCity } from "@/lib/prefetch-city";
@@ -27,6 +28,11 @@ export default function AdventurePicker() {
     }
 
     saveAdventure(selected);
+    trackEvent("quiz_continue", {
+      quiz_step: "adventure",
+      quiz_value: selected,
+    });
+    trackEvent("match_started");
     startMatchJob();
     router.push("/explore/matching");
   }
@@ -40,6 +46,7 @@ export default function AdventurePicker() {
         onSelect={(id) => {
           setSelected(id);
           setError(null);
+          trackEvent("quiz_choice", { quiz_step: "adventure", quiz_value: id });
         }}
       />
       {error ? (

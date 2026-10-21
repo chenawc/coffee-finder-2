@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
 import { loadTasteMatch } from "@/lib/storage";
 import type { TasteMatch } from "@/lib/types";
@@ -17,6 +18,7 @@ export default function TasteSummary() {
     if (saved) {
       setMatch(saved);
       setReady(true);
+      trackEvent("taste_viewed");
       return;
     }
 
@@ -27,6 +29,7 @@ export default function TasteSummary() {
       if (state.match) {
         setMatch(state.match);
         setWaiting(false);
+        trackEvent("taste_viewed");
         return;
       }
       if (state.error) {
@@ -81,12 +84,13 @@ export default function TasteSummary() {
       <p className="mt-5 whitespace-pre-line text-lg leading-8 text-foreground/80">
         {match.summary}
       </p>
-      <Link
-        href="/explore/picks"
-        className="mt-8 rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
-      >
-        next
-      </Link>
+        <Link
+          href="/explore/picks"
+          onClick={() => trackEvent("taste_continue")}
+          className="mt-8 rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+        >
+          next
+        </Link>
     </main>
   );
 }

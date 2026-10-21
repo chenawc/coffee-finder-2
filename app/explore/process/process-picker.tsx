@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
+import { trackEvent } from "@/lib/analytics";
 import { BREW_METHOD_OPTIONS } from "@/lib/brew-methods";
 import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadBrewMethod, saveBrewMethod } from "@/lib/storage";
@@ -26,6 +27,10 @@ export default function ProcessPicker() {
     }
 
     saveBrewMethod(selected);
+    trackEvent("quiz_continue", {
+      quiz_step: "brew",
+      quiz_value: selected,
+    });
     router.push("/explore/milk");
   }
 
@@ -38,6 +43,7 @@ export default function ProcessPicker() {
         onSelect={(id) => {
           setSelected(id);
           setError(null);
+          trackEvent("quiz_choice", { quiz_step: "brew", quiz_value: id });
         }}
       />
       {error ? (

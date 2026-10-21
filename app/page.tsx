@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { trackEvent } from "@/lib/analytics";
 
 export default function Home() {
   return (
@@ -18,6 +21,7 @@ export default function Home() {
         </h1>
         <Link
           href="/explore"
+          onClick={() => trackEvent("begin_explore")}
           className="mt-8 inline-flex cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
         >
           begin exploring

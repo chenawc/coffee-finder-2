@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { trackEvent } from "@/lib/analytics";
 import { isAllowedCity } from "@/lib/allowed-cities";
 import { prefetchCityInventory } from "@/lib/prefetch-city";
 import { PUBLIC_ERRORS } from "@/lib/public-error";
@@ -88,7 +89,11 @@ export default function CityForm() {
     setQuery(city.label);
     setSuggestions([]);
     setOpen(false);
-    setError(isAllowedCity(city) ? null : PUBLIC_ERRORS.cityUnavailable);
+    const allowed = isAllowedCity(city);
+    setError(allowed ? null : PUBLIC_ERRORS.cityUnavailable);
+    if (!allowed) {
+      trackEvent("city_blocked", { city: city.name, city_label: city.label });
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -106,6 +111,10 @@ export default function CityForm() {
 
     saveCity(selected);
     prefetchCityInventory(selected);
+    trackEvent("city_selected", {
+      city: selected.name,
+      city_label: selected.label,
+    });
     router.push("/explore/flavors");
   }
 

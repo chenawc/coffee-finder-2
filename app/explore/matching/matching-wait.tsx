@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { isAllowedCity } from "@/lib/allowed-cities";
 import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
 import { MATCH_PROGRESS_STEPS } from "@/lib/match-progress";
@@ -24,10 +25,12 @@ export default function MatchingWait() {
     const profile = loadTasteProfile();
     if (!city || !profile) {
       setError(PUBLIC_ERRORS.lostAnswers);
+      trackEvent("match_error", { error_message: PUBLIC_ERRORS.lostAnswers });
       return;
     }
     if (!isAllowedCity(city)) {
       setError(PUBLIC_ERRORS.cityUnavailable);
+      trackEvent("match_error", { error_message: PUBLIC_ERRORS.cityUnavailable });
       return;
     }
 
@@ -35,6 +38,7 @@ export default function MatchingWait() {
     return subscribeMatchJob((state) => {
       if (state.error && !state.match) {
         setError(state.error);
+        trackEvent("match_error", { error_message: state.error });
         return;
       }
       if (state.progress) {

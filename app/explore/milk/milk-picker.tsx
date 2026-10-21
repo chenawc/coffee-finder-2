@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
+import { trackEvent } from "@/lib/analytics";
 import { MILK_OPTIONS } from "@/lib/milk";
 import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadMilkPreference, saveMilkPreference } from "@/lib/storage";
@@ -26,6 +27,7 @@ export default function MilkPicker() {
     }
 
     saveMilkPreference(selected);
+    trackEvent("quiz_continue", { quiz_step: "milk", quiz_value: selected });
     router.push("/explore/adventure");
   }
 
@@ -38,6 +40,7 @@ export default function MilkPicker() {
         onSelect={(id) => {
           setSelected(id);
           setError(null);
+          trackEvent("quiz_choice", { quiz_step: "milk", quiz_value: id });
         }}
       />
       {error ? (
