@@ -8,7 +8,17 @@ export default function GaPageviews() {
   const pathname = usePathname();
 
   useEffect(() => {
-    trackPageView(pathname);
+    if (typeof window.gtag === "function") {
+      trackPageView(pathname);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (typeof window.gtag === "function") {
+        trackPageView(pathname);
+        window.clearInterval(timer);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
   }, [pathname]);
 
   return null;
