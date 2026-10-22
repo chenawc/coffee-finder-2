@@ -93,6 +93,17 @@ export function trackRoasterClick({
   });
 }
 
+export function trackAdsOutboundClick() {
+  if (typeof window === "undefined" || typeof window.gtag !== "function") {
+    return false;
+  }
+  window.gtag("event", "conversion_event_outbound_click", {
+    event_callback: () => {},
+    event_timeout: 2000,
+  });
+  return false;
+}
+
 declare global {
   interface Window {
     dataLayer?: unknown[];

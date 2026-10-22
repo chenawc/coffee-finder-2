@@ -3,7 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { trackEvent, trackRoasterClick } from "@/lib/analytics";
+import {
+  trackAdsOutboundClick,
+  trackEvent,
+  trackRoasterClick,
+} from "@/lib/analytics";
 import { limitBagsPerRoaster } from "@/lib/bag-limits";
 import {
   getMatchJobState,
@@ -40,6 +44,11 @@ function mapsUrl(rec: CoffeeRecommendation) {
     .filter(Boolean)
     .join(" ");
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function handleOutboundButtonClick(track: () => void) {
+  track();
+  trackAdsOutboundClick();
 }
 
 function homepageUrl(rec: CoffeeRecommendation) {
@@ -127,13 +136,15 @@ function RecommendationCard({ rec }: { rec: CoffeeRecommendation }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() =>
-              trackRoasterClick({
-                linkType: "buy",
-                list: "bags",
-                roasterName: rec.roasterName,
-                productName: rec.productName,
-                url: rec.buyUrl,
-              })
+              handleOutboundButtonClick(() =>
+                trackRoasterClick({
+                  linkType: "buy",
+                  list: "bags",
+                  roasterName: rec.roasterName,
+                  productName: rec.productName,
+                  url: rec.buyUrl,
+                }),
+              )
             }
             className="inline-flex rounded-full bg-terracotta px-6 py-2.5 font-sans text-sm font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
           >
@@ -145,13 +156,15 @@ function RecommendationCard({ rec }: { rec: CoffeeRecommendation }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() =>
-                trackRoasterClick({
-                  linkType: "maps",
-                  list: "bags",
-                  roasterName: rec.roasterName,
-                  productName: rec.productName,
-                  url: mapsUrl(rec),
-                })
+                handleOutboundButtonClick(() =>
+                  trackRoasterClick({
+                    linkType: "maps",
+                    list: "bags",
+                    roasterName: rec.roasterName,
+                    productName: rec.productName,
+                    url: mapsUrl(rec),
+                  }),
+                )
               }
               className="inline-flex rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-6 py-2.5 font-sans text-sm font-semibold text-foreground transition-colors hover:bg-[#ead9c4]"
             >
@@ -301,12 +314,14 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
           target="_blank"
           rel="noopener noreferrer"
           onClick={() =>
-            trackRoasterClick({
-              linkType: "maps",
-              list: "leftover",
-              roasterName: roaster.roasterName,
-              url: mapsHref,
-            })
+            handleOutboundButtonClick(() =>
+              trackRoasterClick({
+                linkType: "maps",
+                list: "leftover",
+                roasterName: roaster.roasterName,
+                url: mapsHref,
+              }),
+            )
           }
           className="mt-3 inline-flex rounded-full bg-terracotta px-3.5 py-1.5 font-sans text-xs font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
         >
