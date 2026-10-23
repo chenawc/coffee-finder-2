@@ -590,6 +590,13 @@ export default function PicksView() {
           </div>
         </section>
       ) : null}
+      <Link
+        href="/explore/roasters"
+        onClick={() => trackEvent("picks_to_directory")}
+        className="mt-16 cursor-pointer rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-8 py-3 font-sans text-base font-semibold text-foreground shadow-sm transition-colors hover:bg-[#ead9c4]"
+      >
+        see all local roasters
+      </Link>
     </main>
   );
 }

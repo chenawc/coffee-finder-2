@@ -79,7 +79,7 @@ export function trackRoasterClick({
   productName,
 }: {
   linkType: "buy" | "maps" | "site";
-  list: "bags" | "leftover";
+  list: "bags" | "leftover" | "directory";
   roasterName: string;
   url: string;
   productName?: string;

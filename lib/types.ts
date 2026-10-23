@@ -83,6 +83,17 @@ export interface LocalRoasterRecommendation {
   websiteUrl: string | null;
 }
 
+export interface LocalDirectoryRoaster {
+  id: string;
+  roasterName: string;
+  location: string | null;
+  websiteUrl: string | null;
+  distanceMiles: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  bags: CoffeeRecommendation[];
+}
+
 export interface RecommendResponse {
   recommendations: CoffeeRecommendation[];
 }

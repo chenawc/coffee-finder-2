@@ -13,6 +13,7 @@ import type {
   FlavorId,
   MilkPreferenceId,
   CoffeeRecommendation,
+  LocalDirectoryRoaster,
   LocalRoasterRecommendation,
   TasteMatch,
   TasteProfile,
@@ -26,6 +27,7 @@ export const ADVENTURE_STORAGE_KEY = "coffee-finder-adventure";
 export const TASTE_MATCH_STORAGE_KEY = "coffee-finder-taste-match";
 export const RECOMMENDATIONS_STORAGE_KEY = "coffee-finder-recommendations";
 export const LOCAL_ROASTERS_STORAGE_KEY = "coffee-finder-local-roasters";
+export const DIRECTORY_STORAGE_KEY = "coffee-finder-directory";
 export const STORAGE_EPOCH_KEY = "coffee-finder-storage-epoch";
 
 function ensureStorageEpoch() {
@@ -63,6 +65,18 @@ function isCurrentResultsScope(value: unknown) {
 export function clearMatchResults() {
   sessionStorage.removeItem(RECOMMENDATIONS_STORAGE_KEY);
   sessionStorage.removeItem(LOCAL_ROASTERS_STORAGE_KEY);
+  sessionStorage.removeItem(DIRECTORY_STORAGE_KEY);
+}
+
+function cityScopeKey(city: City | null) {
+  if (!city) {
+    return null;
+  }
+  return [
+    city.id,
+    city.latitude.toFixed(2),
+    city.longitude.toFixed(2),
+  ].join(":");
 }
 
 function sameCity(left: City | null, right: City) {
@@ -354,5 +368,107 @@ export function saveLocalRoasters(localRoasters: LocalRoasterRecommendation[]) {
   sessionStorage.setItem(
     LOCAL_ROASTERS_STORAGE_KEY,
     JSON.stringify({ scopeKey, localRoasters }),
+  );
+}
+
+function isDirectoryRoaster(value: unknown): value is LocalDirectoryRoaster {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const roaster = value as Partial<LocalDirectoryRoaster>;
+  return (
+    typeof roaster.id === "string" &&
+    typeof roaster.roasterName === "string" &&
+    Array.isArray(roaster.bags) &&
+    roaster.bags.every(isRecommendation) &&
+    (roaster.location === undefined ||
+      roaster.location === null ||
+      typeof roaster.location === "string") &&
+    (roaster.websiteUrl === undefined ||
+      roaster.websiteUrl === null ||
+      typeof roaster.websiteUrl === "string") &&
+    (roaster.distanceMiles === undefined ||
+      roaster.distanceMiles === null ||
+      typeof roaster.distanceMiles === "number") &&
+    (roaster.latitude === undefined ||
+      roaster.latitude === null ||
+      typeof roaster.latitude === "number") &&
+    (roaster.longitude === undefined ||
+      roaster.longitude === null ||
+      typeof roaster.longitude === "number")
+  );
+}
+
+export function loadDirectory(): LocalDirectoryRoaster[] | null {
+  ensureStorageEpoch();
+  const raw = sessionStorage.getItem(DIRECTORY_STORAGE_KEY);
+  if (!raw) {
+    return null;
+  }
+
+  try {
+    const saved = JSON.parse(raw) as {
+      roasters?: unknown;
+      scopeKey?: unknown;
+    };
+    if (saved?.scopeKey !== cityScopeKey(loadCity())) {
+      sessionStorage.removeItem(DIRECTORY_STORAGE_KEY);
+      return null;
+    }
+    const roasters = saved.roasters;
+    if (!Array.isArray(roasters) || roasters.length === 0) {
+      return null;
+    }
+    const valid = roasters.filter(isDirectoryRoaster).map((roaster) => ({
+      ...roaster,
+      location: roaster.location ?? null,
+      websiteUrl: roaster.websiteUrl ?? null,
+      distanceMiles: roaster.distanceMiles ?? null,
+      latitude: roaster.latitude ?? null,
+      longitude: roaster.longitude ?? null,
+      bags: roaster.bags.map((bag) => ({
+        ...bag,
+        roasterLocation: bag.roasterLocation ?? null,
+        websiteUrl: bag.websiteUrl ?? null,
+      })),
+    }));
+    if (
+      !valid.length ||
+      valid.some((roaster) =>
+        roaster.bags.some(isPlaceholderRecommendation),
+      )
+    ) {
+      sessionStorage.removeItem(DIRECTORY_STORAGE_KEY);
+      return null;
+    }
+    const withBags = omitChainShops(valid, (roaster) => roaster.roasterName)
+      .filter((roaster) => roaster.bags.length > 0);
+    if (!withBags.length) {
+      sessionStorage.removeItem(DIRECTORY_STORAGE_KEY);
+      return null;
+    }
+    return withBags;
+  } catch {
+    sessionStorage.removeItem(DIRECTORY_STORAGE_KEY);
+    return null;
+  }
+}
+
+export function saveDirectory(roasters: LocalDirectoryRoaster[]) {
+  const scopeKey = cityScopeKey(loadCity());
+  if (!scopeKey || roasters.length === 0) {
+    return;
+  }
+  if (
+    roasters.some((roaster) =>
+      roaster.bags.some(isPlaceholderRecommendation),
+    )
+  ) {
+    return;
+  }
+  ensureStorageEpoch();
+  sessionStorage.setItem(
+    DIRECTORY_STORAGE_KEY,
+    JSON.stringify({ scopeKey, roasters }),
   );
 }

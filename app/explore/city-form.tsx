@@ -96,8 +96,7 @@ export default function CityForm() {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function continueWith(path: "/explore/flavors" | "/explore/roasters") {
     if (!selected) {
       setError("pick a city from the list");
       setOpen(suggestions.length > 0);
@@ -114,8 +113,14 @@ export default function CityForm() {
     trackEvent("city_selected", {
       city: selected.name,
       city_label: selected.label,
+      path: path === "/explore/flavors" ? "flavor_palette" : "all_roasters",
     });
-    router.push("/explore/flavors");
+    router.push(path);
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    continueWith("/explore/flavors");
   }
 
   const showList = open && (loading || suggestions.length > 0);
@@ -229,12 +234,21 @@ export default function CityForm() {
         </p>
       )}
 
-      <button
-        type="submit"
-        className="mt-8 cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
-      >
-        next
-      </button>
+      <div className="mt-8 flex flex-col items-center gap-3">
+        <button
+          type="submit"
+          className="cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+        >
+          explore my flavor palette
+        </button>
+        <button
+          type="button"
+          onClick={() => continueWith("/explore/roasters")}
+          className="cursor-pointer rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-8 py-3 font-sans text-base font-semibold text-foreground shadow-sm transition-colors hover:bg-[#ead9c4]"
+        >
+          see all local roasters
+        </button>
+      </div>
     </form>
   );
 }

@@ -1,3 +1,9 @@
+export const DIRECTORY_PROGRESS_STEPS = [
+  { id: "map", label: "looking for roasters nearby" },
+  { id: "bags", label: "checking bags from those shops" },
+  { id: "shops", label: "asking around for more shops" },
+] as const;
+
 export const MATCH_PROGRESS_STEPS = [
   { id: "map", label: "looking for roasters nearby" },
   { id: "shops", label: "asking around for more shops" },
