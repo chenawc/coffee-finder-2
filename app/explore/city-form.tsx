@@ -230,7 +230,8 @@ export default function CityForm() {
         </p>
       ) : (
         <p className="mt-3 text-sm text-foreground/45">
-          currently limited to los angeles and san francisco only
+          currently limited to los angeles, san francisco, and new york city
+          (manhattan, brooklyn, queens)
         </p>
       )}
 

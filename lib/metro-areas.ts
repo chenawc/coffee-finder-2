@@ -1,3 +1,8 @@
+import {
+  isLosAngeles,
+  isNewYorkCity,
+  isSanFrancisco,
+} from "@/lib/allowed-cities";
 import type { City, LocalDirectoryRoaster } from "@/lib/types";
 
 export const ALL_AREAS_ID = "all";
@@ -33,10 +38,6 @@ function hasAlias(haystack: string, alias: string) {
     haystack.endsWith(` ${alias}`) ||
     haystack.includes(` ${alias} `)
   );
-}
-
-function cityKey(city: City) {
-  return fold(city.name);
 }
 
 const LA_AREAS: MetroArea[] = [
@@ -309,13 +310,162 @@ const SF_AREAS: MetroArea[] = [
   },
 ];
 
+const NYC_AREAS: MetroArea[] = [
+  {
+    id: "nyc-downtown",
+    label: "downtown manhattan",
+    aliases: [
+      "financial district",
+      "fidi",
+      "battery park",
+      "battery park city",
+      "tribeca",
+      "soho",
+      "noho",
+      "nolita",
+      "chinatown",
+      "little italy",
+      "lower east side",
+      "les",
+      "east village",
+      "west village",
+      "greenwich village",
+      "the village",
+      "two bridges",
+      "civic center",
+      "seaport",
+      "south street seaport",
+    ],
+    bounds: { minLat: 40.698, maxLat: 40.738, minLon: -74.02, maxLon: -73.975 },
+  },
+  {
+    id: "nyc-midtown",
+    label: "midtown",
+    aliases: [
+      "midtown",
+      "chelsea",
+      "hells kitchen",
+      "hell's kitchen",
+      "hudson yards",
+      "times square",
+      "murray hill",
+      "kips bay",
+      "gramercy",
+      "flatiron",
+      "union square",
+      "nomad",
+      "koreatown",
+      "garment district",
+      "theater district",
+      "midtown west",
+      "midtown east",
+      "turtle bay",
+    ],
+    bounds: { minLat: 40.738, maxLat: 40.768, minLon: -74.01, maxLon: -73.96 },
+  },
+  {
+    id: "nyc-uptown",
+    label: "uptown",
+    aliases: [
+      "upper east side",
+      "ues",
+      "upper west side",
+      "uws",
+      "harlem",
+      "east harlem",
+      "spanish harlem",
+      "washington heights",
+      "inwood",
+      "morningside heights",
+      "lincoln square",
+      "yorkville",
+      "central park",
+      "hamilton heights",
+    ],
+    bounds: { minLat: 40.768, maxLat: 40.878, minLon: -73.99, maxLon: -73.91 },
+  },
+  {
+    id: "nyc-brooklyn",
+    label: "brooklyn",
+    aliases: [
+      "brooklyn",
+      "williamsburg",
+      "greenpoint",
+      "bushwick",
+      "park slope",
+      "dumbo",
+      "brooklyn heights",
+      "cobble hill",
+      "carroll gardens",
+      "boerum hill",
+      "red hook",
+      "bed stuy",
+      "bedford stuyvesant",
+      "crown heights",
+      "prospect heights",
+      "fort greene",
+      "clinton hill",
+      "gowanus",
+      "sunset park",
+      "bay ridge",
+      "flatbush",
+      "downtown brooklyn",
+      "brooklyn navy yard",
+      "navy yard",
+      "prospect lefferts",
+      "ditmas park",
+      "windsor terrace",
+    ],
+    bounds: { minLat: 40.57, maxLat: 40.74, minLon: -74.05, maxLon: -73.85 },
+  },
+  {
+    id: "nyc-queens",
+    label: "queens",
+    aliases: [
+      "queens",
+      "long island city",
+      "lic",
+      "astoria",
+      "sunnyside",
+      "jackson heights",
+      "flushing",
+      "elmhurst",
+      "woodside",
+      "forest hills",
+      "ridgewood",
+      "ditmars",
+      "maspeth",
+      "corona",
+      "rego park",
+    ],
+    bounds: { minLat: 40.68, maxLat: 40.81, minLon: -73.96, maxLon: -73.7 },
+  },
+  {
+    id: "nyc-bronx-nearby",
+    label: "bronx, staten island & nearby",
+    aliases: [
+      "bronx",
+      "the bronx",
+      "staten island",
+      "jersey city",
+      "hoboken",
+      "weehawken",
+      "union city",
+      "yonkers",
+    ],
+    bounds: { minLat: 40.8, maxLat: 40.92, minLon: -74.08, maxLon: -73.78 },
+  },
+];
+
 function areasForCity(city: City): MetroArea[] {
-  const name = cityKey(city);
-  if (name === "los angeles") {
+  if (isLosAngeles(city)) {
     return LA_AREAS;
   }
-  if (name === "san francisco") {
+  if (isSanFrancisco(city)) {
     return SF_AREAS;
+  }
+  if (isNewYorkCity(city)) {
+    return NYC_AREAS;
   }
   return [];
 }
@@ -349,11 +499,12 @@ function areaIdByAlias(haystack: string, areas: MetroArea[]) {
   let best: { id: string; length: number } | null = null;
   for (const area of areas) {
     for (const alias of area.aliases) {
-      if (!hasAlias(haystack, alias)) {
+      const folded = fold(alias);
+      if (!hasAlias(haystack, folded)) {
         continue;
       }
-      if (!best || alias.length > best.length) {
-        best = { id: area.id, length: alias.length };
+      if (!best || folded.length > best.length) {
+        best = { id: area.id, length: folded.length };
       }
     }
   }
