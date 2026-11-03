@@ -4,20 +4,20 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import OptionCircles from "../option-circles";
 import { trackEvent } from "@/lib/analytics";
-import { MILK_OPTIONS } from "@/lib/milk";
+import { DEFAULT_MILK, MILK_OPTIONS } from "@/lib/milk";
 import { usePrefetchCity } from "@/lib/prefetch-city";
 import { loadMilkPreference, saveMilkPreference } from "@/lib/storage";
 import type { MilkPreferenceId } from "@/lib/types";
 
 export default function MilkPicker() {
   const router = useRouter();
-  const [selected, setSelected] = useState<MilkPreferenceId | null>(null);
+  const [selected, setSelected] = useState<MilkPreferenceId>(DEFAULT_MILK);
   const [error, setError] = useState<string | null>(null);
 
   usePrefetchCity();
 
   useEffect(() => {
-    setSelected(loadMilkPreference());
+    setSelected(loadMilkPreference() ?? DEFAULT_MILK);
   }, []);
 
   function handleNext() {

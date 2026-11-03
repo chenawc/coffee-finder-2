@@ -1,4 +1,6 @@
-import type { FlavorOption } from "@/lib/types";
+import type { FlavorId, FlavorOption } from "@/lib/types";
+
+export const DEFAULT_FLAVOR: FlavorId = "balanced";
 
 export const FLAVOR_OPTIONS: FlavorOption[] = [
   {

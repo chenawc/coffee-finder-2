@@ -1,4 +1,6 @@
-import type { AdventureOption } from "@/lib/types";
+import type { AdventureId, AdventureOption } from "@/lib/types";
+
+export const DEFAULT_ADVENTURE: AdventureId = "curious";
 
 export const ADVENTURE_OPTIONS: AdventureOption[] = [
   {

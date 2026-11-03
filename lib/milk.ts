@@ -1,4 +1,6 @@
-import type { MilkPreferenceOption } from "@/lib/types";
+import type { MilkPreferenceId, MilkPreferenceOption } from "@/lib/types";
+
+export const DEFAULT_MILK: MilkPreferenceId = "unsure";
 
 export const MILK_OPTIONS: MilkPreferenceOption[] = [
   {

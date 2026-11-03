@@ -1,4 +1,6 @@
-import type { BrewMethodOption } from "@/lib/types";
+import type { BrewMethodId, BrewMethodOption } from "@/lib/types";
+
+export const DEFAULT_BREW_METHOD: BrewMethodId = "pourover";
 
 export const BREW_METHOD_OPTIONS: BrewMethodOption[] = [
   {

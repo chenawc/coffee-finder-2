@@ -22,6 +22,7 @@ import {
   loadCity,
   loadLocalRoasters,
   loadRecommendations,
+  loadTasteMatch,
   loadTasteProfile,
   saveLocalRoasters,
   saveRecommendations,
@@ -335,6 +336,7 @@ function LocalRoasterCard({ roaster }: { roaster: LocalRoasterRecommendation }) 
 export default function PicksView() {
   const [recs, setRecs] = useState<CoffeeRecommendation[] | null>(null);
   const [locals, setLocals] = useState<LocalRoasterRecommendation[]>([]);
+  const [summary, setSummary] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [waiting, setWaiting] = useState(false);
@@ -352,8 +354,20 @@ export default function PicksView() {
   useEffect(() => {
     const profile = loadTasteProfile();
     const city = loadCity();
+    const savedMatch = loadTasteMatch();
     setTags(profile ? tasteProfileTags(profile) : []);
     setCityLabel(city?.name ?? null);
+    let reportedTaste = false;
+    const showTaste = (text: string) => {
+      setSummary(text);
+      if (!reportedTaste) {
+        reportedTaste = true;
+        trackEvent("taste_viewed");
+      }
+    };
+    if (savedMatch?.summary) {
+      showTaste(savedMatch.summary);
+    }
 
     const currentKey =
       city && profile ? matchJobKey(city, profile) : null;
@@ -396,6 +410,9 @@ export default function PicksView() {
         }
         if (state.progress) {
           setProgress(state.progress);
+        }
+        if (state.match?.summary) {
+          showTaste(state.match.summary);
         }
         const incoming = (state.recommendations ?? []).filter(
           (rec) => !isPlaceholderRecommendation(rec),
@@ -539,11 +556,11 @@ export default function PicksView() {
             alt=""
             width={160}
             height={160}
-            className="h-auto w-20"
+            className="h-auto w-36"
           />
         </Link>
         <h1 className="mt-4 text-center font-display text-3xl font-semibold tracking-wide text-foreground sm:text-4xl">
-          bags we dug up for u
+          ooo we got u
         </h1>
         {tags.length > 0 ? (
           <ul className="mt-4 flex flex-wrap justify-center gap-2">
@@ -557,6 +574,15 @@ export default function PicksView() {
             ))}
           </ul>
         ) : null}
+        {summary ? (
+          <p className="mt-6 whitespace-pre-line text-center text-base leading-7 text-foreground/80">
+            {summary}
+          </p>
+        ) : null}
+        <div className="my-12 h-px w-full bg-[#2c1810]/10" aria-hidden />
+        <h2 className="w-full text-center font-display text-2xl font-semibold tracking-wide text-foreground sm:text-3xl">
+          bags we dug up for u
+        </h2>
         <div className="mt-10 flex w-full flex-col gap-14">
           {recs.slice(0, expanded ? 10 : 3).map((rec) => (
             <RecommendationCard key={rec.id} rec={rec} />
@@ -576,8 +602,9 @@ export default function PicksView() {
         ) : null}
       </div>
       {locals.length > 0 ? (
-        <section className="mt-16 w-full max-w-md">
-          <h2 className="px-6 text-center font-display text-xl font-semibold tracking-wide text-foreground">
+        <section className="w-full max-w-md">
+          <div className="mx-6 my-12 h-px bg-[#2c1810]/10" aria-hidden />
+          <h2 className="px-6 text-center font-display text-2xl font-semibold tracking-wide text-foreground sm:text-3xl">
             more nearby roasters
           </h2>
           <p className="mt-2 px-6 text-center text-sm text-foreground/55">

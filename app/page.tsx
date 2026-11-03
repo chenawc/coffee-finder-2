@@ -19,6 +19,10 @@ export default function Home() {
         <h1 className="mt-2 font-display text-4xl font-semibold tracking-wide text-foreground sm:text-5xl">
           find ur coffee
         </h1>
+        <p className="mt-4 max-w-md text-base leading-relaxed text-foreground/55">
+          learn about your personal coffee taste and discover beans from local
+          roasters
+        </p>
         <Link
           href="/explore"
           onClick={() => trackEvent("begin_explore")}

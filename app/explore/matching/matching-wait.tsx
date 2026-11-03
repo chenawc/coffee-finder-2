@@ -44,9 +44,14 @@ export default function MatchingWait() {
       if (state.progress) {
         setProgress(state.progress);
       }
-      if (state.match && !navigated.current) {
+      const hasBags = (state.recommendations?.length ?? 0) > 0;
+      if (
+        state.match &&
+        (state.done || hasBags) &&
+        !navigated.current
+      ) {
         navigated.current = true;
-        router.push("/explore/taste");
+        router.push("/explore/picks");
       }
     });
   }, [router]);
