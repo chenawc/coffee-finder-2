@@ -42,42 +42,6 @@ export const AVAILABLE_CITIES: AvailableCity[] = [
       latitude: 40.7127281,
     },
   },
-  {
-    pickerLabel: "manhattan",
-    city: {
-      id: "R:8398124",
-      name: "Manhattan",
-      region: "New York",
-      country: "United States",
-      label: "Manhattan, New York, United States",
-      longitude: -73.9855319,
-      latitude: 40.7579554,
-    },
-  },
-  {
-    pickerLabel: "brooklyn",
-    city: {
-      id: "R:9691750",
-      name: "Brooklyn",
-      region: "New York",
-      country: "United States",
-      label: "Brooklyn, New York, United States",
-      longitude: -73.9497211,
-      latitude: 40.6526006,
-    },
-  },
-  {
-    pickerLabel: "queens",
-    city: {
-      id: "R:9691819",
-      name: "Queens",
-      region: "New York",
-      country: "United States",
-      label: "Queens, New York, United States",
-      longitude: -73.8283132,
-      latitude: 40.7135078,
-    },
-  },
 ];
 
 function fold(value: string) {
@@ -88,16 +52,41 @@ function fold(value: string) {
     .trim();
 }
 
+const NYC_ALIASES = new Set([
+  "new york",
+  "new york city",
+  "nyc",
+  "manhattan",
+  "brooklyn",
+  "queens",
+  "bronx",
+  "the bronx",
+  "staten island",
+]);
+
 export function matchAvailableCity(city: City): City | null {
   const name = fold(city.name);
   const region = fold(city.region ?? "");
-  const match = AVAILABLE_CITIES.find((option) => {
+
+  for (const option of AVAILABLE_CITIES) {
     const optionName = fold(option.city.name);
     const optionRegion = fold(option.city.region ?? "");
-    if (optionName !== name && fold(option.pickerLabel) !== name) {
-      return false;
+    const regionOk = !region || region === optionRegion;
+
+    if (
+      (optionName === name || fold(option.pickerLabel) === name) &&
+      regionOk
+    ) {
+      return option.city;
     }
-    return !region || region === optionRegion;
-  });
-  return match?.city ?? null;
+    if (
+      optionName === "new york" &&
+      NYC_ALIASES.has(name) &&
+      (!region || region === "new york" || region === "ny")
+    ) {
+      return option.city;
+    }
+  }
+
+  return null;
 }

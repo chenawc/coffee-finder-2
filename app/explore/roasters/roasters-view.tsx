@@ -405,7 +405,7 @@ export default function RoastersView() {
             alt=""
             width={160}
             height={160}
-            className="h-auto w-20"
+            className="h-auto w-36"
           />
         </Link>
         <h1 className="mt-4 px-6 text-center font-display text-3xl font-semibold tracking-wide text-foreground sm:text-4xl">
