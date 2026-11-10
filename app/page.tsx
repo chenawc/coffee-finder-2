@@ -1,13 +1,10 @@
-"use client";
-
 import Image from "next/image";
-import Link from "next/link";
-import { trackEvent } from "@/lib/analytics";
+import CityForm from "./explore/city-form";
 
 export default function Home() {
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-16">
-      <main className="flex flex-col items-center text-center">
+      <main className="flex w-full max-w-md flex-col items-center text-center">
         <Image
           src="/bunny-sketch.png"
           alt="A chubby bunny holding a coffee bean"
@@ -20,16 +17,13 @@ export default function Home() {
           find ur coffee
         </h1>
         <p className="mt-4 max-w-md text-base leading-relaxed text-foreground/55">
-          learn about your personal coffee taste and discover beans from local
+          complete a quick four question survey to learn about your personal
+          coffee flavor palette and discover recommended beans from local
           roasters
         </p>
-        <Link
-          href="/explore"
-          onClick={() => trackEvent("begin_explore")}
-          className="mt-8 inline-flex cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
-        >
-          begin exploring
-        </Link>
+        <div className="mt-8 w-full">
+          <CityForm />
+        </div>
       </main>
     </div>
   );

@@ -75,7 +75,7 @@ export default function MatchingWait() {
             {error}
           </p>
           <Link
-            href="/explore"
+            href="/"
             className="rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
           >
             start over

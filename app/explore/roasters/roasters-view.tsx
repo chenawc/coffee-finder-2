@@ -287,7 +287,7 @@ export default function RoastersView() {
   useEffect(() => {
     const city = loadCity();
     if (!city) {
-      router.replace("/explore");
+      router.replace("/");
       return;
     }
     setCity(city);
@@ -380,7 +380,7 @@ export default function RoastersView() {
           {error || "we lost ur shops. wanna start over?"}
         </p>
         <Link
-          href="/explore"
+          href="/"
           className="mt-8 rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
         >
           start over

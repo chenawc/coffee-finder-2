@@ -1,26 +1,18 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
-import { AVAILABLE_CITIES, matchAvailableCity } from "@/lib/available-cities";
+import { AVAILABLE_CITIES } from "@/lib/available-cities";
 import { isAllowedCity } from "@/lib/allowed-cities";
 import { prefetchCityInventory } from "@/lib/prefetch-city";
-import { loadCity, saveCity } from "@/lib/storage";
+import { saveCity } from "@/lib/storage";
 import type { City } from "@/lib/types";
 
 export default function CityForm() {
   const router = useRouter();
   const [selected, setSelected] = useState<City | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const saved = loadCity();
-    if (!saved) {
-      return;
-    }
-    setSelected(matchAvailableCity(saved));
-  }, []);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,6 +27,7 @@ export default function CityForm() {
 
     saveCity(selected);
     prefetchCityInventory(selected);
+    trackEvent("begin_explore");
     trackEvent("city_selected", {
       city: selected.name,
       city_label: selected.label,
@@ -44,9 +37,9 @@ export default function CityForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-md">
+    <form onSubmit={handleSubmit} className="w-full">
       <label htmlFor="city" className="sr-only">
-        City
+        what city r u in?
       </label>
       <span className="relative block">
         <select
@@ -59,10 +52,12 @@ export default function CityForm() {
             setSelected(next?.city ?? null);
             setError(null);
           }}
-          className="w-full cursor-pointer appearance-none rounded-2xl border border-foreground/15 bg-white/70 px-5 py-3.5 pr-12 text-base text-foreground shadow-sm outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/30"
+          className={`w-full cursor-pointer appearance-none rounded-2xl border border-foreground/15 bg-white/70 px-5 py-3.5 pr-12 text-base shadow-sm outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/30 ${
+            selected ? "text-foreground" : "text-foreground/45"
+          }`}
         >
-          <option value="" disabled>
-            pick a city
+          <option value="" disabled hidden>
+            what city r u in?
           </option>
           {AVAILABLE_CITIES.map((option) => (
             <option key={option.city.id} value={option.city.id}>
@@ -84,18 +79,12 @@ export default function CityForm() {
         </p>
       ) : null}
 
-      <div className="mt-8 flex flex-col items-center gap-3">
-        <button
-          type="submit"
-          className="cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
-        >
-          explore my flavor palette
-        </button>
-        <p className="max-w-sm text-center text-sm leading-relaxed text-foreground/45">
-          complete a quick 4 question survey about your coffee preferences to
-          learn about your taste profile and recommended roasters nearby
-        </p>
-      </div>
+      <button
+        type="submit"
+        className="mt-8 cursor-pointer rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+      >
+        start survey
+      </button>
     </form>
   );
 }

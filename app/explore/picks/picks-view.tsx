@@ -538,7 +538,7 @@ export default function PicksView() {
           {error || "we lost ur bags. wanna start over?"}
         </p>
         <Link
-          href="/explore"
+          href="/"
           className="mt-8 rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
         >
           start over
