@@ -38,24 +38,16 @@ jobs:
             curl -sS "$PRECOMPUTE_URL" \
               -H "Authorization: Bearer $CRON_SECRET" \
               -o /tmp/precompute-status.json
-            set +e
-            python3 -c 'import json,sys
-status=json.load(open("/tmp/precompute-status.json"))
-print(status.get("phase"), status.get("message"), "cities", status.get("citiesDone"), "/", status.get("citiesTotal"), "combos", status.get("combosDone"), "/", status.get("combosTotal"))
-if status.get("phase")=="done" and not status.get("running"):
-    sys.exit(0)
-if status.get("phase")=="error":
-    sys.exit(2)
-sys.exit(1)'
-            result=$?
-            set -e
-            if [ "$result" -eq 0 ]; then
+            cat /tmp/precompute-status.json
+            echo
+            phase=$(jq -r '.phase // "unknown"' /tmp/precompute-status.json)
+            running=$(jq -r '.running // false' /tmp/precompute-status.json)
+            if [ "$phase" = "done" ] && [ "$running" = "false" ]; then
               echo "precompute finished"
               exit 0
             fi
-            if [ "$result" -eq 2 ]; then
+            if [ "$phase" = "error" ]; then
               echo "precompute failed"
-              cat /tmp/precompute-status.json
               exit 1
             fi
           done
