@@ -36,7 +36,7 @@ export default function MatchingWait() {
 
     startMatchJob();
     return subscribeMatchJob((state) => {
-      if (state.error && !state.match) {
+      if (state.error) {
         setError(state.error);
         trackEvent("match_error", { error_message: state.error });
         return;
@@ -74,9 +74,18 @@ export default function MatchingWait() {
           <p className="max-w-sm text-base leading-relaxed text-terracotta" role="alert">
             {error}
           </p>
+          {loadCity() ? (
+            <Link
+              href="/explore/roasters"
+              onClick={() => trackEvent("match_error_to_directory")}
+              className="rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+            >
+              see all local roasters
+            </Link>
+          ) : null}
           <Link
             href="/"
-            className="rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+            className="rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-8 py-3 font-sans text-base font-semibold text-foreground shadow-sm transition-colors hover:bg-[#ead9c4]"
           >
             start over
           </Link>

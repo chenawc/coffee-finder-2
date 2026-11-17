@@ -2,13 +2,12 @@ import { generateGeminiJson } from "@/lib/gemini";
 import { parseTasteMatch } from "@/lib/gemini-match";
 import {
   EXPANDED_BAG_COUNT,
-  fallbackRecommendations,
   parsePicks,
 } from "@/lib/gemini-recommend";
+import { PUBLIC_ERRORS } from "@/lib/public-error";
 import {
   LOCAL_ROASTER_PICK_COUNT,
   excludePickedRoasters,
-  fallbackLocalRoasters,
   parseLocalRoasterPicks,
   type LocalRoasterCandidate,
 } from "@/lib/local-roaster-picks";
@@ -184,7 +183,7 @@ function parseComplete(
   const match = parseTasteMatch(raw);
   const recommendations = parsePicks(raw, candidates, EXPANDED_BAG_COUNT);
   if (recommendations.length === 0) {
-    throw new Error("Gemini returned no bag picks");
+    throw new Error(PUBLIC_ERRORS.serviceDown);
   }
   const leftoverPool = excludePickedRoasters(unmatchedLocal, recommendations);
   const localRoasters = leftoverPool.length
@@ -347,7 +346,7 @@ export async function pickBagsAndLeftoversWithGemini({
     });
     const recommendations = parsePicks(text, candidates, EXPANDED_BAG_COUNT);
     if (recommendations.length === 0) {
-      throw new Error("Gemini returned no bag picks");
+      throw new Error(PUBLIC_ERRORS.serviceDown);
     }
     const leftoverPool = excludePickedRoasters(unmatchedLocal, recommendations);
     return {
@@ -357,16 +356,12 @@ export async function pickBagsAndLeftoversWithGemini({
         : [],
     };
   } catch (cause) {
-    const recommendations = fallbackRecommendations(candidates, match);
-    if (recommendations.length === 0) {
-      throw cause instanceof Error ? cause : new Error(String(cause));
+    if (
+      cause instanceof Error &&
+      cause.message === PUBLIC_ERRORS.serviceDown
+    ) {
+      throw cause;
     }
-    return {
-      recommendations,
-      localRoasters: fallbackLocalRoasters(
-        excludePickedRoasters(unmatchedLocal, recommendations),
-        match,
-      ),
-    };
+    throw new Error(PUBLIC_ERRORS.serviceDown);
   }
 }

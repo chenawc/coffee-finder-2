@@ -428,6 +428,14 @@ export default function PicksView() {
         }
       });
 
+    if (jobIsCurrent && job.error && !live.length) {
+      setError(job.error);
+      setWaiting(false);
+      setReady(true);
+      trackEvent("picks_error", { error_message: job.error });
+      return;
+    }
+
     const readyBags = live.length ? live : limited && !jobPending ? limited : null;
 
     if (readyBags && !jobPending) {
@@ -538,8 +546,15 @@ export default function PicksView() {
           {error || "we lost ur bags. wanna start over?"}
         </p>
         <Link
-          href="/"
+          href="/explore/roasters"
+          onClick={() => trackEvent("picks_to_directory")}
           className="mt-8 rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
+        >
+          see all local roasters
+        </Link>
+        <Link
+          href="/"
+          className="mt-4 rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-8 py-3 font-sans text-base font-semibold text-foreground shadow-sm transition-colors hover:bg-[#ead9c4]"
         >
           start over
         </Link>

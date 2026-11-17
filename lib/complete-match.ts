@@ -13,7 +13,7 @@ import {
   type CachedMatchResult,
 } from "@/lib/match-cache";
 import { formatCause, logMatchSection } from "@/lib/match-debug";
-import { PUBLIC_ERRORS } from "@/lib/public-error";
+import { PUBLIC_ERRORS, toPublicError } from "@/lib/public-error";
 import {
   MATCH_PROGRESS_STEPS,
   type MatchProgressId,
@@ -118,11 +118,7 @@ async function runLiveMatch({
     if (debug.length > 0) {
       console.error("[match debug]", debug.join("\n"));
     }
-    const message = formatCause(cause);
-    if (message === PUBLIC_ERRORS.noBags) {
-      throw new Error(PUBLIC_ERRORS.noBags);
-    }
-    throw new Error(PUBLIC_ERRORS.generic);
+    throw new Error(toPublicError(cause));
   }
 }
 

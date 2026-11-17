@@ -3,6 +3,8 @@ export const PUBLIC_ERRORS = {
   dailyLimit: "u hit ur limit for the day",
   lostAnswers: "we lost ur answers. wanna start over?",
   noBags: "no bags popped up nearby. try another city?",
+  serviceDown:
+    "the recommendation service is down. come back later?",
   generic: "the bunny got lost. try again?",
 } as const;
 
@@ -25,6 +27,15 @@ export function toPublicError(cause: unknown) {
   }
   if (/lost ur answers/i.test(firstLine)) {
     return PUBLIC_ERRORS.lostAnswers;
+  }
+  if (
+    firstLine === PUBLIC_ERRORS.serviceDown ||
+    /recommendation service is down/i.test(firstLine) ||
+    /\[gemini |gemini returned no bag picks|quota|rate.?limit|resource.?exhausted/i.test(
+      firstLine,
+    )
+  ) {
+    return PUBLIC_ERRORS.serviceDown;
   }
 
   return PUBLIC_ERRORS.generic;
