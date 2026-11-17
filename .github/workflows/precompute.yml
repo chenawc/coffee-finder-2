@@ -7,7 +7,7 @@ on:
 
 jobs:
   precompute:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
       - name: Start monthly precompute
@@ -16,32 +16,75 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail
-          if [ -z "${PRECOMPUTE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+          PRECOMPUTE_URL="$(printf '%s' "$PRECOMPUTE_URL" | tr -d '[:space:]')"
+          CRON_SECRET="$(printf '%s' "$CRON_SECRET" | tr -d '[:space:]')"
+
+          if [ -z "$PRECOMPUTE_URL" ] || [ -z "$CRON_SECRET" ]; then
             echo "Set PRECOMPUTE_URL and CRON_SECRET repository secrets."
             exit 1
           fi
 
-          code=$(curl -sS -o /tmp/precompute-start.json -w "%{http_code}" \
-            -X POST "$PRECOMPUTE_URL" \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            -H "Content-Type: application/json" \
-            -d '{"phase":"all"}')
-          cat /tmp/precompute-start.json
-          echo
-          if [ "$code" != "202" ] && [ "$code" != "409" ]; then
-            echo "precompute start failed ($code)"
+          echo "Calling $PRECOMPUTE_URL"
+
+          start_code=""
+          for attempt in 1 2 3 4 5; do
+            set +e
+            payload=$(jq -n --arg token "$CRON_SECRET" '{phase:"all", token:$token}')
+            start_code=$(curl -sS --show-error --max-time 120 \
+              -o /tmp/precompute-start.json -w "%{http_code}" \
+              -X POST "$PRECOMPUTE_URL" \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              -H "x-cron-secret: $CRON_SECRET" \
+              -H "Content-Type: application/json" \
+              -d "$payload")
+            curl_ok=$?
+            set -e
+            echo "POST attempt $attempt: curl_exit=$curl_ok http=$start_code"
+            echo "POST body:"
+            cat /tmp/precompute-start.json 2>/dev/null || true
+            echo
+            if [ "$curl_ok" -eq 0 ] && { [ "$start_code" = "202" ] || [ "$start_code" = "409" ]; }; then
+              break
+            fi
+            sleep 15
+          done
+
+          if [ "$start_code" = "401" ] || [ "$start_code" = "403" ]; then
+            echo "Unauthorized. CRON_SECRET on GitHub must match CRON_SECRET on Railway."
+            exit 1
+          fi
+          if [ "$start_code" = "404" ]; then
+            echo "Not found. PRECOMPUTE_URL should be https://YOUR-APP.up.railway.app/api/precompute"
+            exit 1
+          fi
+          if [ "$start_code" != "202" ] && [ "$start_code" != "409" ]; then
+            echo "precompute start failed (http $start_code)"
             exit 1
           fi
 
           for _ in $(seq 1 600); do
             sleep 30
-            curl -sS "$PRECOMPUTE_URL" \
+            set +e
+            status_code=$(curl -sS --show-error --max-time 60 \
+              -o /tmp/precompute-status.json -w "%{http_code}" \
+              "$PRECOMPUTE_URL" \
               -H "Authorization: Bearer $CRON_SECRET" \
-              -o /tmp/precompute-status.json
-            cat /tmp/precompute-status.json
+              -H "x-cron-secret: $CRON_SECRET")
+            curl_ok=$?
+            set -e
+            echo "GET http=$status_code curl_exit=$curl_ok"
+            cat /tmp/precompute-status.json 2>/dev/null || true
             echo
+            if [ "$curl_ok" -ne 0 ] || [ "$status_code" != "200" ]; then
+              continue
+            fi
+            if ! jq -e . >/dev/null 2>&1 /tmp/precompute-status.json; then
+              echo "Status response was not JSON yet."
+              continue
+            fi
             phase=$(jq -r '.phase // "unknown"' /tmp/precompute-status.json)
             running=$(jq -r '.running // false' /tmp/precompute-status.json)
+            echo "phase=$phase running=$running"
             if [ "$phase" = "done" ] && [ "$running" = "false" ]; then
               echo "precompute finished"
               exit 0
@@ -53,5 +96,5 @@ jobs:
           done
 
           echo "precompute timed out"
-          cat /tmp/precompute-status.json
+          cat /tmp/precompute-status.json 2>/dev/null || true
           exit 1
