@@ -1,0 +1,65 @@
+name: Monthly cache precompute
+
+on:
+  schedule:
+    - cron: "0 8 1 * *"
+  workflow_dispatch:
+
+jobs:
+  precompute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Start monthly precompute
+        env:
+          PRECOMPUTE_URL: ${{ secrets.PRECOMPUTE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PRECOMPUTE_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "Set PRECOMPUTE_URL and CRON_SECRET repository secrets."
+            exit 1
+          fi
+
+          code=$(curl -sS -o /tmp/precompute-start.json -w "%{http_code}" \
+            -X POST "$PRECOMPUTE_URL" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{"phase":"all"}')
+          cat /tmp/precompute-start.json
+          echo
+          if [ "$code" != "202" ] && [ "$code" != "409" ]; then
+            echo "precompute start failed ($code)"
+            exit 1
+          fi
+
+          for _ in $(seq 1 600); do
+            sleep 30
+            curl -sS "$PRECOMPUTE_URL" \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              -o /tmp/precompute-status.json
+            set +e
+            python3 -c 'import json,sys
+status=json.load(open("/tmp/precompute-status.json"))
+print(status.get("phase"), status.get("message"), "cities", status.get("citiesDone"), "/", status.get("citiesTotal"), "combos", status.get("combosDone"), "/", status.get("combosTotal"))
+if status.get("phase")=="done" and not status.get("running"):
+    sys.exit(0)
+if status.get("phase")=="error":
+    sys.exit(2)
+sys.exit(1)'
+            result=$?
+            set -e
+            if [ "$result" -eq 0 ]; then
+              echo "precompute finished"
+              exit 0
+            fi
+            if [ "$result" -eq 2 ]; then
+              echo "precompute failed"
+              cat /tmp/precompute-status.json
+              exit 1
+            fi
+          done
+
+          echo "precompute timed out"
+          cat /tmp/precompute-status.json
+          exit 1

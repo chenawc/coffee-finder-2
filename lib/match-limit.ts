@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { cacheRoot } from "@/lib/cache-path";
 
 export const MATCHES_PER_IP_PER_DAY = 10;
 
@@ -39,7 +40,7 @@ function todayUtc() {
 }
 
 function limitsPath() {
-  return path.join(process.cwd(), ".cache", "match-limits.json");
+  return path.join(cacheRoot(), "match-limits.json");
 }
 
 function store(): LimitStore {

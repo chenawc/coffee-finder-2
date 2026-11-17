@@ -150,6 +150,19 @@ export async function writeMatchResult(
   await writeSwr(matchResultCacheKey(city, profile), stripped);
 }
 
+export async function evictCityInventory(city: City) {
+  await Promise.all([
+    evictSwr(mapShopsCacheKey(city)),
+    evictSwr(catalogBagsCacheKey(city)),
+    evictSwr(nearbyWorkKey(city)),
+    evictSwr(cityRoasterCacheKey(city)),
+  ]);
+}
+
+export async function evictMatchResult(city: City, profile: TasteProfile) {
+  await evictSwr(matchResultCacheKey(city, profile));
+}
+
 export { scheduleBackground };
 
 function isMapShops(value: unknown): value is LocalRoaster[] {

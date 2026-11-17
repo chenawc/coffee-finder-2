@@ -145,23 +145,27 @@ export async function completeMatch({
   profile,
   onProgress,
   onMatch,
+  force = false,
 }: {
   city: City;
   profile: TasteProfile;
   onProgress?: (step: MatchProgressId) => void | Promise<void>;
   onMatch?: (match: TasteMatch) => void | Promise<void>;
+  force?: boolean;
 }): Promise<CachedMatchResult> {
-  const cached = await peekMatchResult(city, profile);
-  if (cached.value) {
-    logMatchSection(`match cache (${city.label})`, [
-      `${cached.status} · ${profile.flavor}/${profile.brewMethod}/${profile.milk}/${profile.adventure}`,
-    ]);
-    if (cached.status === "stale") {
-      refreshMatchResult(city, profile);
+  if (!force) {
+    const cached = await peekMatchResult(city, profile);
+    if (cached.value) {
+      logMatchSection(`match cache (${city.label})`, [
+        `${cached.status} · ${profile.flavor}/${profile.brewMethod}/${profile.milk}/${profile.adventure}`,
+      ]);
+      if (cached.status === "stale") {
+        refreshMatchResult(city, profile);
+      }
+      await onMatch?.(cached.value.match);
+      await replayMatchProgress(onProgress);
+      return structuredClone(cached.value);
     }
-    await onMatch?.(cached.value.match);
-    await replayMatchProgress(onProgress);
-    return structuredClone(cached.value);
   }
 
   const result = await runLiveMatch({ city, profile, onProgress, onMatch });

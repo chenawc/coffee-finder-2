@@ -13,6 +13,8 @@ Local coffee roaster matchmaker app built with Next.js (App Router), Tailwind CS
 - Server Actions / API Routes in `app/api/` for external calls. Client components only where state is required (`"use client"`).
 - Strict Type Safety: Define shared interfaces in `lib/types.ts`.
 - Environment Variables: Keep keys strictly in `.env.local`. Never leak keys to client bundles.
+- `CACHE_DIR`: optional absolute path for on-disk caches. Defaults to `.cache` in the app directory. On Railway, mount a persistent volume (e.g. `/data`) and set `CACHE_DIR=/data` so monthly precompute survives deploys.
+- `CRON_SECRET`: shared secret for `/api/precompute`. The GitHub Action `Monthly cache precompute` needs repo secrets `PRECOMPUTE_URL` (full `/api/precompute` URL) and `CRON_SECRET`.
 
 ## Key Commands
 - Dev Server: `npm run dev`

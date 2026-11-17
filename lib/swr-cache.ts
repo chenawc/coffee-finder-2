@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MATCH_CACHE_VERSION } from "@/lib/cache-version";
+import { swrCacheDir } from "@/lib/cache-path";
 
 export type SwrStatus = "fresh" | "stale" | "miss" | "expired";
 
@@ -35,7 +36,7 @@ function store(): SwrStore {
 }
 
 function cacheDir() {
-  return path.join(process.cwd(), ".cache", "swr");
+  return swrCacheDir();
 }
 
 function cachePath(key: string) {

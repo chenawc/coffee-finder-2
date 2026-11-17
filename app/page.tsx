@@ -17,9 +17,8 @@ export default function Home() {
           find ur coffee
         </h1>
         <p className="mt-4 max-w-md text-base leading-relaxed text-foreground/55">
-          complete a quick four question survey to learn about your personal
-          coffee flavor palette and discover recommended beans from local
-          roasters
+          complete a quick 4 question survey to learn about your personal
+          coffee flavor palette and discover beans from local roasters
         </p>
         <div className="mt-8 w-full">
           <CityForm />
