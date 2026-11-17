@@ -120,12 +120,57 @@ export function parseTasteMatch(raw: string): TasteMatch {
   };
 }
 
+const FALLBACK_NOTES: Record<TasteProfile["flavor"], string[]> = {
+  fruity: ["berries", "stone fruit", "citrus"],
+  balanced: ["caramel", "milk chocolate", "red apple"],
+  bold: ["chocolate", "toasted nuts", "brown sugar"],
+  funky: ["citrus", "cherry", "floral honey"],
+};
+
+export function fallbackTasteMatch(profile: TasteProfile): TasteMatch {
+  const labels = describeTasteProfile(profile);
+  const popularity =
+    profile.adventure === "scared"
+      ? "popular"
+      : profile.adventure === "yolo"
+        ? "experimental"
+        : "mixed";
+  const processing =
+    profile.adventure === "yolo" ? "natural or anaerobic" : "washed";
+  const roastLevel =
+    profile.flavor === "bold"
+      ? "medium-dark"
+      : profile.flavor === "balanced"
+        ? "medium"
+        : "light-medium";
+
+  return {
+    attributes: {
+      origin: "flexible",
+      processing,
+      flavorNotes: FALLBACK_NOTES[profile.flavor],
+      roastLevel,
+      variety: "flexible",
+      elevation: "not picky",
+      popularity,
+    },
+    summary: `you're on a ${labels.flavor} kick, ${labels.brewMethod}, ${labels.milk}. ${labels.adventure} energy. we'll grab nearby bags that fit that vibe.`,
+  };
+}
+
 export async function matchTasteWithGemini(
   profile: TasteProfile,
 ): Promise<TasteMatch> {
-  const text = await generateGeminiJson({
-    prompt: buildMatchPrompt(profile),
-    responseSchema: RESPONSE_SCHEMA,
-  });
-  return parseTasteMatch(text);
+  try {
+    const text = await generateGeminiJson({
+      prompt: buildMatchPrompt(profile),
+      responseSchema: RESPONSE_SCHEMA,
+    });
+    return parseTasteMatch(text);
+  } catch (cause) {
+    const message =
+      cause instanceof Error ? cause.message.split("\n")[0] : String(cause);
+    console.error("[match] taste gemini failed, using fallback", message);
+    return fallbackTasteMatch(profile);
+  }
 }
