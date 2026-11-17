@@ -1,18 +1,19 @@
 import { timingSafeEqual } from "node:crypto";
-import process from "node:process";
+import { connection } from "next/server";
 import { clientIp, isUnlimitedIp } from "@/lib/match-limit";
 import {
   getPrecomputeStatus,
   isPrecomputeJob,
   runMonthlyPrecompute,
 } from "@/lib/precompute";
+import { envChecks, serverEnv } from "@/lib/server-env";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 21600;
 
 function runtimeEnv(name: string) {
-  return process.env[name] ?? "";
+  return serverEnv(name);
 }
 
 function normalizeSecret(value: string) {
@@ -63,12 +64,13 @@ function authorize(request: Request, bodyToken = "") {
 }
 
 function unauthorized(reason: string, request: Request) {
+  const checks = envChecks();
   console.warn("[precompute] unauthorized", {
     reason,
-    hasServerSecret: Boolean(cronSecret()),
     ip: clientIp(request),
+    ...checks,
   });
-  return Response.json({ error: "unauthorized", reason }, { status: 401 });
+  return Response.json({ error: "unauthorized", reason, checks }, { status: 401 });
 }
 
 function bodyToken(body: unknown) {
@@ -80,6 +82,7 @@ function bodyToken(body: unknown) {
 }
 
 export async function GET(request: Request) {
+  await connection();
   const auth = authorize(request);
   if (!auth.ok) {
     return unauthorized(auth.reason, request);
@@ -88,6 +91,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  await connection();
   const body: unknown = await request.json().catch(() => ({}));
   const auth = authorize(request, bodyToken(body));
   if (!auth.ok) {
