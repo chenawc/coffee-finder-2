@@ -82,7 +82,11 @@ export const TOTAL_TASTE_PROFILES = FLAVORS.length *
   MILKS.length *
   ADVENTURES.length;
 
-export function likelyTasteProfiles(coverage = 0.75): TasteProfile[] {
+export const LIKELY_PROFILE_COVERAGE = 0.5;
+
+export function likelyTasteProfiles(
+  coverage = LIKELY_PROFILE_COVERAGE,
+): TasteProfile[] {
   const ranked = allTasteProfiles().sort((left, right) => {
     const delta = profileLikelihood(right) - profileLikelihood(left);
     if (delta !== 0) {

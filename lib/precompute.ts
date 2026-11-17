@@ -7,6 +7,7 @@ import {
 } from "@/lib/match-cache";
 import { findNearbyCoffeeOptions } from "@/lib/nearby-search";
 import {
+  LIKELY_PROFILE_COVERAGE,
   TOTAL_TASTE_PROFILES,
   likelyTasteProfiles,
 } from "@/lib/likely-profiles";
@@ -88,7 +89,7 @@ async function precomputeInventory() {
 
 async function precomputeCombos() {
   const list = cities();
-  const profiles = likelyTasteProfiles(0.75);
+  const profiles = likelyTasteProfiles(LIKELY_PROFILE_COVERAGE);
   const total = list.length * profiles.length;
   setStatus({
     phase: "combos",
@@ -126,7 +127,7 @@ export async function runMonthlyPrecompute(job: PrecomputeJob = "all") {
     return getPrecomputeStatus();
   }
 
-  const profiles = likelyTasteProfiles(0.75);
+  const profiles = likelyTasteProfiles(LIKELY_PROFILE_COVERAGE);
   setStatus({
     running: true,
     phase: job === "combos" ? "combos" : "inventory",
