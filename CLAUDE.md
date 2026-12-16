@@ -7,7 +7,8 @@
 
 ## Hosting & Deployment
 - Code: GitHub `chenawc/coffee-finder-2`, branch `main`. Railway auto-deploys every push to `main` (service `coffee-finder-2`, environment `production`), so pushing = shipping to production.
-- Domain: `bunnybeanz.com` is managed in Cloudflare and points at the Railway service.
+- Domain: managed in Cloudflare. `www.bunnybeanz.com` points at the Railway service. As of Dec 11, 2026, the bare `bunnybeanz.com` has no DNS record and does not resolve.
+- Deploy check: https://www.bunnybeanz.com/test shows the live commit SHA (`app/test/page.tsx`, hidden from search engines).
 - Railway variables: `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, and `CACHE_DIR=/data` (confirmed set Dec 8, 2026) with a persistent Railway volume mounted at `/data` so caches survive deploys.
 - GitHub Action `.github/workflows/precompute.yml` (monthly, 1st of the month 08:00 UTC, also manual) calls `POST /api/precompute` using repo secrets `PRECOMPUTE_URL` and `CRON_SECRET`. `CRON_SECRET` must match on GitHub and Railway.
 - Local: `.env.local` holds `GEMINI_API_KEY` (and optionally the GA ID). Never commit env files.
