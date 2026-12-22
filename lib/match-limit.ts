@@ -1,10 +1,19 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cacheRoot } from "@/lib/cache-path";
+import { serverEnv } from "@/lib/server-env";
 
 export const MATCHES_PER_IP_PER_DAY = 10;
 
-const UNLIMITED_IPS = new Set(["172.112.249.151"]);
+// Comma-separated IPs that skip the daily limit (Railway variable UNLIMITED_IPS).
+function unlimitedIps() {
+  return new Set(
+    serverEnv("UNLIMITED_IPS")
+      .split(",")
+      .map((ip) => normalizeIp(ip))
+      .filter(Boolean),
+  );
+}
 
 function normalizeIp(ip: string) {
   const trimmed = ip.trim().toLowerCase();
@@ -23,7 +32,7 @@ function isLocalIp(ip: string) {
 
 export function isUnlimitedIp(ip: string) {
   const value = normalizeIp(ip);
-  return UNLIMITED_IPS.has(value) || isLocalIp(value);
+  return isLocalIp(value) || unlimitedIps().has(value);
 }
 
 interface LimitStore {

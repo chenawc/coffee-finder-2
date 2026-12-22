@@ -9,7 +9,7 @@
 - Code: GitHub `chenawc/coffee-finder-2`, branch `main`. Railway auto-deploys every push to `main` (service `coffee-finder-2`, environment `production`), so pushing = shipping to production.
 - Domain: managed in Cloudflare. `www.bunnybeanz.com` points at the Railway service. As of Dec 11, 2026, the bare `bunnybeanz.com` has no DNS record and does not resolve.
 - Deploy check: https://www.bunnybeanz.com/test shows the live commit SHA (`app/test/page.tsx`, hidden from search engines).
-- Railway variables: `GEMINI_API_KEY`, `CRON_SECRET`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, and `CACHE_DIR=/data` (confirmed set Dec 8, 2026) with a persistent Railway volume mounted at `/data` so caches survive deploys.
+- Railway variables: `GEMINI_API_KEY`, `CRON_SECRET`, `UNLIMITED_IPS`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, and `CACHE_DIR=/data` (confirmed set Dec 8, 2026) with a persistent Railway volume mounted at `/data` so caches survive deploys.
 - GitHub Action `.github/workflows/precompute.yml` (monthly, 1st of the month 08:00 UTC, also manual) calls `POST /api/precompute` using repo secrets `PRECOMPUTE_URL` and `CRON_SECRET`. `CRON_SECRET` must match on GitHub and Railway.
 - Local: `.env.local` holds `GEMINI_API_KEY` (and optionally the GA ID). Never commit env files.
 
@@ -38,7 +38,7 @@
 
 ## Limits & Product Rules
 - Allowed cities only: Los Angeles, San Francisco, New York City (`lib/allowed-cities.ts`, `lib/available-cities.ts`). The city picker is a dropdown of only these; NYC appears as a single option.
-- 10 matches per IP per day (`lib/match-limit.ts`), and only counted when the city+survey combo is not already cached. Unlimited locally and for the owner's IP allowlist.
+- 10 matches per IP per day (`lib/match-limit.ts`), and only counted when the city+survey combo is not already cached. Unlimited locally and for IPs in the Railway variable `UNLIMITED_IPS` (comma-separated; the owner's IP is kept there, not in code).
 - Never show roasters/bags from a previously chosen city. Show a friendly loading message until the right city's results are ready.
 
 ## Caching (`lib/swr-cache.ts`, `lib/match-cache.ts`)
