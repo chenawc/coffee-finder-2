@@ -154,6 +154,7 @@ export async function readThroughSwr<T>({
   load,
   refresh,
   isReusable = () => true,
+  force = false,
 }: {
   key: string;
   softMs: number;
@@ -161,8 +162,27 @@ export async function readThroughSwr<T>({
   load: () => Promise<T>;
   refresh?: () => Promise<T>;
   isReusable?: (value: T) => boolean;
+  /** Reload even if cached, keeping the cached value when the reload is unusable. */
+  force?: boolean;
 }): Promise<{ value: T; status: SwrStatus }> {
   const hit = await peekSwr<T>(key, softMs, hardMs);
+  if (
+    force &&
+    (hit.status === "fresh" || hit.status === "stale") &&
+    isReusable(hit.value)
+  ) {
+    try {
+      const next = await loadOnce(key, load);
+      if (isReusable(next)) {
+        await writeSwr(key, next);
+        return { value: next, status: "fresh" };
+      }
+      console.log(`[cache] kept ${key} (reload came back empty)`);
+    } catch (cause) {
+      console.error(`[cache] kept ${key} (reload failed)`, cause);
+    }
+    return { value: hit.value, status: hit.status };
+  }
   if (hit.status === "fresh" || hit.status === "stale") {
     if (isReusable(hit.value)) {
       if (hit.status === "stale") {

@@ -106,6 +106,7 @@ async function loadCityRoastersFromGemini(
 export async function suggestCityRoastersWithGemini(
   city: City,
   debug?: MatchDebug,
+  force = false,
 ): Promise<CityRoasterSuggestion[]> {
   const { value, status } = await readThroughSwr({
     key: cityRoasterCacheKey(city),
@@ -115,6 +116,7 @@ export async function suggestCityRoastersWithGemini(
     isReusable: (suggestions) =>
       suggestions.length > 0 &&
       !suggestions.some((suggestion) => isPlaceholderShopName(suggestion.name)),
+    force,
   });
 
   if (debug) {

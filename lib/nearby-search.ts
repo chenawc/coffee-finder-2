@@ -41,13 +41,16 @@ async function bagsForRoasters({
   profile,
   roasters,
   debug,
+  refresh = false,
 }: {
   city: City;
   profile?: TasteProfile | null;
   roasters: LocalRoaster[];
   debug: MatchDebug;
+  refresh?: boolean;
 }) {
-  const cached = await readCatalogBagsCache(city);
+  const saved = await readCatalogBagsCache(city);
+  const cached = refresh ? { queriedNames: [], candidates: [] } : saved;
   const missing = roasters.filter(
     (roaster) => !alreadyQueried(roaster.name, cached.queriedNames),
   );
@@ -62,6 +65,10 @@ async function bagsForRoasters({
       includeLocalQueries: true,
       debug,
     });
+    if (refresh && fresh.length === 0 && saved.candidates.length > 0) {
+      console.log(`[cache] kept saved bags for ${city.label} (refresh found none)`);
+      return keepNearbyCandidates(saved.candidates, roasters);
+    }
     candidates = uniqueCandidates([...cached.candidates, ...fresh]);
     await writeCatalogBagsCache(city, {
       queriedNames: [
@@ -92,29 +99,30 @@ async function loadNearbyCoffeeOptions({
   profile,
   debug,
   onProgress,
+  refresh,
 }: {
   city: City;
   profile?: TasteProfile | null;
   debug: MatchDebug;
   onProgress?: (step: MatchProgressId) => void | Promise<void>;
+  refresh: boolean;
 }) {
   const radiusMiles = NEARBY_RADIUS_MILES;
   await onProgress?.("map");
-  const suggestionsPromise = suggestCityRoastersWithGemini(city, debug);
+  const suggestionsPromise = suggestCityRoastersWithGemini(city, debug, refresh);
   const { shops: mappedShops, status: shopStatus } = await readMapShopsCache(
     city,
     () => findNearbyRoasters(city, radiusMiles, debug),
+    refresh,
   );
   const mapped = omitChainShops(mappedShops, (roaster) => roaster.name);
   debugNote(debug, "map shops cache", `${shopStatus} · ${mapped.length} shops`);
 
   await onProgress?.("bags");
-  let candidates = await bagsForRoasters({
-    city,
-    profile,
-    roasters: mapped,
-    debug,
-  });
+  // A refresh waits for the full roaster list so it replaces the saved bags once.
+  let candidates = refresh
+    ? []
+    : await bagsForRoasters({ city, profile, roasters: mapped, debug });
 
   await onProgress?.("shops");
   const suggestions = await suggestionsPromise;
@@ -142,12 +150,13 @@ async function loadNearbyCoffeeOptions({
     ),
   );
 
-  if (roasters.length > mapped.length) {
+  if (refresh || roasters.length > mapped.length) {
     candidates = await bagsForRoasters({
       city,
       profile,
       roasters,
       debug,
+      refresh,
     });
   }
 
@@ -180,17 +189,21 @@ export async function findNearbyCoffeeOptions({
   profile,
   debug = [],
   onProgress,
+  refresh = false,
 }: {
   city: City;
   profile?: TasteProfile | null;
   debug?: MatchDebug;
   onProgress?: (step: MatchProgressId) => void | Promise<void>;
+  /** Refetch everything, replacing saved data only when the new data is usable. */
+  refresh?: boolean;
 }): Promise<{
   radiusMiles: number;
   roasters: LocalRoaster[];
   candidates: CatalogCandidate[];
 }> {
-  return loadOnce(nearbyWorkKey(city), () =>
-    loadNearbyCoffeeOptions({ city, profile, debug, onProgress }),
+  const key = nearbyWorkKey(city);
+  return loadOnce(refresh ? `${key}:refresh` : key, () =>
+    loadNearbyCoffeeOptions({ city, profile, debug, onProgress, refresh }),
   );
 }

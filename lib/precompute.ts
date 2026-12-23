@@ -1,10 +1,6 @@
 import { AVAILABLE_CITIES } from "@/lib/available-cities";
 import { completeMatch } from "@/lib/complete-match";
 import { formatCause } from "@/lib/match-debug";
-import {
-  evictCityInventory,
-  evictMatchResult,
-} from "@/lib/match-cache";
 import { findNearbyCoffeeOptions } from "@/lib/nearby-search";
 import {
   LIKELY_PROFILE_COVERAGE,
@@ -81,8 +77,7 @@ async function precomputeInventory() {
       message: `warming shops and bags for ${city.name}`,
     });
     console.log(`[precompute] inventory ${city.label}`);
-    await evictCityInventory(city);
-    await findNearbyCoffeeOptions({ city });
+    await findNearbyCoffeeOptions({ city, refresh: true });
     setStatus({ citiesDone: index + 1 });
   }
 }
@@ -108,7 +103,7 @@ async function precomputeCombos() {
         message: `warming ${city.name} ${profile.flavor}/${profile.brewMethod}/${profile.milk}/${profile.adventure}`,
       });
       try {
-        await evictMatchResult(city, profile);
+        // Overwrites the saved result only on success, so a failure keeps the old one.
         await completeMatch({ city, profile, force: true });
       } catch (cause) {
         console.error(

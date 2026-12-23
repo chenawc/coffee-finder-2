@@ -45,7 +45,7 @@
 - File-based stale-while-revalidate cache under `CACHE_DIR` (default `.cache/`). Fresh for 30 days, stale-but-served up to 60 days.
 - Cached pieces: map shops per city, catalog bags per city, Gemini city-50 list, and the full match result per city+profile. Fresh user runs also get cached.
 - Bump `MATCH_CACHE_VERSION` / `CLIENT_CACHE_EPOCH` in `lib/cache-version.ts` when the cached data shape changes.
-- Monthly precompute (`lib/precompute.ts`): city inventory (shops and bags) for every allowed city, plus the top 50% most likely survey combos (`LIKELY_PROFILE_COVERAGE` in `lib/likely-profiles.ts`). This was reduced from 75% for cost.
+- Monthly precompute (`lib/precompute.ts`): city inventory (shops and bags) for every allowed city, plus the top 50% most likely survey combos (`LIKELY_PROFILE_COVERAGE` in `lib/likely-profiles.ts`). This was reduced from 75% for cost. The refresh never deletes saved data first: it overwrites only after a successful reload, so a Gemini outage keeps the old results.
 - Work starts during the quiz (`/api/prefetch`) so matching is faster.
 
 ## Analytics
