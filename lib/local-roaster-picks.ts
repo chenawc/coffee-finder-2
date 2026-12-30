@@ -2,6 +2,7 @@ import { isChainShop } from "@/lib/chain-shops";
 import type { LocalRoaster } from "@/lib/local-roasters";
 import { sanitizeHttpUrl } from "@/lib/local-roasters";
 import { namesSimilar } from "@/lib/roaster-location";
+import { bagsFromSameSeller } from "@/lib/seller-match";
 import type {
   City,
   LocalRoasterRecommendation,
@@ -24,9 +25,7 @@ export function leftoverRoasterCandidates(
     .map((roaster, index) => ({
       ...roaster,
       id: `lr-${index}`,
-      hasCatalogBags: catalog.some((item) =>
-        namesSimilar(item.roasterName, roaster.name),
-      ),
+      hasCatalogBags: bagsFromSameSeller(roaster.name, catalog).length > 0,
     }));
 }
 

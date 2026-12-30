@@ -9,12 +9,22 @@ export interface CityPage {
   displayName: string;
 }
 
-/** Cities with a public, searchable page. Add an entry to launch another one. */
+/** Cities with a public, searchable page. Every city in AVAILABLE_CITIES needs one. */
 export const CITY_PAGES: CityPage[] = [
   {
     slug: "los-angeles",
     cityId: "R:207359",
     displayName: "Los Angeles",
+  },
+  {
+    slug: "san-francisco",
+    cityId: "R:111968",
+    displayName: "San Francisco",
+  },
+  {
+    slug: "new-york",
+    cityId: "R:175905",
+    displayName: "New York City",
   },
 ];
 
@@ -26,12 +36,8 @@ export function cityPageBySlug(slug: string) {
   return page && city ? { page, city } : null;
 }
 
-export function cityPagePath(city: City | null) {
-  const page = CITY_PAGES.find((entry) => entry.cityId === city?.id);
-  return page ? `/${page.slug}` : null;
-}
-
-/** Where "see all local roasters" goes: the city page once that city has one. */
+/** Where "see all local roasters" goes. Home, if no city has been picked. */
 export function directoryPath(city: City | null) {
-  return cityPagePath(city) ?? "/explore/roasters";
+  const page = CITY_PAGES.find((entry) => entry.cityId === city?.id);
+  return page ? `/${page.slug}` : "/";
 }

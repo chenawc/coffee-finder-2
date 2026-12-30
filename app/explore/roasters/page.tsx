@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
-import RoastersView from "./roasters-view";
+import RoastersRedirect from "./roasters-redirect";
 
 export const metadata: Metadata = {
   title: "your local roasters · find ur coffee",
+  robots: { index: false },
 };
 
 export default function RoastersPage() {
-  return (
-    <div className="flex flex-1 justify-center py-16">
-      <RoastersView />
-    </div>
-  );
+  return <RoastersRedirect />;
 }

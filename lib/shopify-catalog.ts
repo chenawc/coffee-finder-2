@@ -3,7 +3,7 @@ import { countryToIso } from "@/lib/country";
 import { sanitizeHttpUrl, type LocalRoaster } from "@/lib/local-roasters";
 import { debugNote, formatCause, type MatchDebug } from "@/lib/match-debug";
 import { describeTasteProfile } from "@/lib/profile-labels";
-import { namesSimilar } from "@/lib/roaster-location";
+import { bagsFromSameSeller } from "@/lib/seller-match";
 import type { City, CoffeeAttributes, TasteProfile } from "@/lib/types";
 
 const SHOPIFY_MCP = "https://catalog.shopify.com/api/ucp/mcp";
@@ -415,15 +415,19 @@ export function keepNearbyCandidates(
   candidates: CatalogCandidate[],
   roasters: LocalRoaster[],
 ) {
+  const roasterByBag = new Map<CatalogCandidate, LocalRoaster>();
+  for (const roaster of roasters) {
+    for (const bag of bagsFromSameSeller(roaster.name, candidates)) {
+      if (!roasterByBag.has(bag)) {
+        roasterByBag.set(bag, roaster);
+      }
+    }
+  }
+
   return uniqueCandidates(
     candidates.filter((candidate) => {
-      if (isChainShop(candidate.roasterName)) {
-        return false;
-      }
-      const nearby = roasters.find((roaster) =>
-        namesSimilar(roaster.name, candidate.roasterName),
-      );
-      if (!nearby) {
+      const nearby = roasterByBag.get(candidate);
+      if (!nearby || isChainShop(candidate.roasterName)) {
         return false;
       }
       candidate.local = true;

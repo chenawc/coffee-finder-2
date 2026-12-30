@@ -1,6 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
-import { CITY_PAGES } from "@/lib/city-pages";
 import CityForm from "./explore/city-form";
 
 export default function Home() {
@@ -25,15 +23,6 @@ export default function Home() {
         <div className="mt-8 w-full">
           <CityForm />
         </div>
-        {CITY_PAGES.map((page) => (
-          <Link
-            key={page.slug}
-            href={`/${page.slug}`}
-            className="mt-6 text-sm text-foreground/55 underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-terracotta hover:decoration-terracotta"
-          >
-            or browse coffee roasters in {page.displayName.toLowerCase()}
-          </Link>
-        ))}
       </main>
     </div>
   );

@@ -1,11 +1,7 @@
 import { omitChainShops } from "@/lib/chain-shops";
 import type { LocalRoaster } from "@/lib/local-roasters";
-import {
-  DIRECTORY_PROGRESS_STEPS,
-  type MatchProgressId,
-} from "@/lib/match-progress";
 import { findNearbyCoffeeOptions } from "@/lib/nearby-search";
-import { namesSimilar } from "@/lib/roaster-location";
+import { bagsFromSameSeller } from "@/lib/seller-match";
 import type { CatalogCandidate } from "@/lib/shopify-catalog";
 import type { City, CoffeeRecommendation, LocalDirectoryRoaster } from "@/lib/types";
 
@@ -52,13 +48,8 @@ export function groupDirectory({
   const shops = omitChainShops(roasters, (roaster) => roaster.name);
 
   return shops.flatMap((roaster, index) => {
-    const bags = candidates
-      .filter((candidate) => {
-        if (usedBagIds.has(candidate.id)) {
-          return false;
-        }
-        return namesSimilar(candidate.roasterName, roaster.name);
-      })
+    const bags = bagsFromSameSeller(roaster.name, candidates)
+      .filter((candidate) => !usedBagIds.has(candidate.id))
       .map((candidate) => {
         usedBagIds.add(candidate.id);
         return bagFromCandidate(candidate);
@@ -87,28 +78,13 @@ export function groupDirectory({
 
 export async function loadCityRoasterDirectory({
   city,
-  onProgress,
 }: {
   city: City;
-  onProgress?: (step: MatchProgressId) => void | Promise<void>;
 }): Promise<LocalDirectoryRoaster[]> {
-  const nearby = await findNearbyCoffeeOptions({
-    city,
-    onProgress,
-  });
+  const nearby = await findNearbyCoffeeOptions({ city });
   return groupDirectory({
     city,
     roasters: nearby.roasters,
     candidates: nearby.candidates,
   });
-}
-
-export function directoryProgressMeta(step: MatchProgressId) {
-  const index = DIRECTORY_PROGRESS_STEPS.findIndex((entry) => entry.id === step);
-  const meta = DIRECTORY_PROGRESS_STEPS[index] ?? DIRECTORY_PROGRESS_STEPS[0];
-  return {
-    index: Math.max(0, index),
-    total: DIRECTORY_PROGRESS_STEPS.length,
-    label: meta.label,
-  };
 }

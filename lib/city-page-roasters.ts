@@ -4,7 +4,6 @@ import {
   metroAreaOptions,
   roasterInMetroArea,
 } from "@/lib/metro-areas";
-import { bagsFromSameSeller } from "@/lib/seller-match";
 import type { City, LocalDirectoryRoaster } from "@/lib/types";
 
 const LOAD_TIMEOUT_MS = 10_000;
@@ -19,6 +18,9 @@ const HIDDEN_BAG_PATTERNS = [
   /[-–—(]\s*green\)?\s*$/i,
   /\bgift cards?\b/i,
   /\bbuild your own\b/i,
+  /\b(sub|recurring|prepaid|pay ahead)\b/i,
+  /\bbulk\b/i,
+  /\b(chai|matcha)\b/i,
 ];
 
 export interface CityPageArea {
@@ -41,7 +43,7 @@ function shortDescription(value: string) {
 
 function forCityPage(roasters: LocalDirectoryRoaster[]) {
   return roasters.flatMap((roaster) => {
-    const bags = bagsFromSameSeller(roaster.roasterName, roaster.bags)
+    const bags = roaster.bags
       .filter((bag) => !isHiddenBag(bag.productName))
       .map((bag) => ({
         ...bag,

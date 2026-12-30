@@ -1,10 +1,12 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import Link from "next/link";
+import { Fragment, type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { trackEvent } from "@/lib/analytics";
 import { AVAILABLE_CITIES } from "@/lib/available-cities";
 import { isAllowedCity } from "@/lib/allowed-cities";
+import { CITY_PAGES } from "@/lib/city-pages";
 import { prefetchCityInventory } from "@/lib/prefetch-city";
 import { saveCity } from "@/lib/storage";
 import type { City } from "@/lib/types";
@@ -35,6 +37,11 @@ export default function CityForm() {
     });
     router.push("/explore/flavors");
   }
+
+  // All cities until one is picked, so search engines can follow every link.
+  const cityPages = selected
+    ? CITY_PAGES.filter((page) => page.cityId === selected.id)
+    : CITY_PAGES;
 
   return (
     <form onSubmit={handleSubmit} className="w-full">
@@ -85,6 +92,24 @@ export default function CityForm() {
       >
         start survey
       </button>
+      <p className="mt-6 text-sm leading-relaxed text-foreground/55">
+        or browse coffee roasters in{" "}
+        {cityPages.map((page, index) => (
+          <Fragment key={page.slug}>
+            {index === 0
+              ? null
+              : index === cityPages.length - 1
+                ? " or "
+                : ", "}
+            <Link
+              href={`/${page.slug}`}
+              className="underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-terracotta hover:decoration-terracotta"
+            >
+              {page.displayName.toLowerCase()}
+            </Link>
+          </Fragment>
+        ))}
+      </p>
     </form>
   );
 }

@@ -25,16 +25,17 @@
 3. `/explore/matching`: wait page ("please wait while we find the best coffee to match your taste budz") with a static bunny image and a progress bar of pipeline steps (`lib/match-progress.ts`).
 4. `/explore/taste`: Gemini's taste summary + coffee attributes.
 5. `/explore/picks`: "ooo we got u" header with taste chips, "bags we dug up for u" (3 bags, expandable to 10), "more nearby roasters" h-scroll, and a "see all local roasters" button at the bottom.
-6. `/explore/roasters`: directory of all local roasters with Shopify bags, neighborhood-group filter (`lib/metro-areas.ts`), sticky slim footer bar with "explore my flavor palette".
-7. `/los-angeles` (`app/[city]/`): public, server-rendered city page for search engines. Roasters grouped by neighborhood, no survey or saved city needed. Cities are listed in `CITY_PAGES` (`lib/city-pages.ts`); adding an entry there also updates the home page link, `app/sitemap.ts`, and every "see all local roasters" link. Cities without an entry still use `/explore/roasters`. Plan: add SF and NYC, then retire `/explore/roasters`.
-   - City pages hide subscriptions, wholesale and green coffee (`lib/city-page-roasters.ts`) and only show bags whose shop name really matches the roaster (`lib/seller-match.ts`). The survey and old directory still use the looser `namesSimilar`.
+6. `/los-angeles`, `/san-francisco`, `/new-york` (`app/[city]/`): public, server-rendered city pages for search engines, listing roasters with Shopify bags by neighborhood (`lib/metro-areas.ts`). No survey or saved city needed. Sticky footer button leads to the survey.
+   - Cities are listed in `CITY_PAGES` (`lib/city-pages.ts`), which drives the home page links, `app/sitemap.ts`, and every "see all local roasters" link. A new city needs an entry there and in `AVAILABLE_CITIES`.
+   - The pages hide subscriptions, wholesale, bulk and green coffee (`lib/city-page-roasters.ts`).
    - If saved data is missing, the page returns a temporary error after 10 seconds while the list keeps loading in the background.
+   - `/explore/roasters` is the retired directory address. It forwards to the chosen city's page, or home.
 - Survey answers and results are kept in browser localStorage (`lib/storage.ts`).
 
 ## Matching Pipeline (server)
 - Roaster discovery: Photon/Overpass map search within 25 miles (`NEARBY_RADIUS_MILES` in `lib/geo.ts`) AND Gemini "top 50 roasters in the city" (`lib/gemini-city-roasters.ts`), always both. Gemini names are matched to map hits, otherwise pinned to the city. Photon network errors return an empty list rather than failing.
 - Chains with over 20 locations are excluded via the blacklist in `lib/chain-shops.ts`.
-- Bags: all Shopify Catalog bags for all found roasters (`lib/shopify-catalog.ts`, Shopify UCP MCP endpoint).
+- Bags: all Shopify Catalog bags for all found roasters (`lib/shopify-catalog.ts`, Shopify UCP MCP endpoint). Bags only count when the shop name really is that roaster (`lib/seller-match.ts`), because catalog search also returns similarly named companies.
 - Gemini ranks: taste match → top 10 bags, max 1 bag per roaster (`lib/bag-limits.ts`). "More nearby roasters" are picked by Gemini from the leftovers (roasters without catalog bags, or with bags that missed the top 10).
 - Gemini models: primary plus a long fallback chain of other Gemini variants on the same key (`lib/gemini.ts`). Quota errors (429) do not fall through.
 - No local taste fallback (the user asked for its removal). If there is no cache and Gemini fails, show a clear "recommendation service is down, come back later" error with a "see all local roasters" button.

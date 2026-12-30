@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import RoasterSection from "@/app/explore/roasters/roaster-section";
+import RoasterSection from "./roaster-section";
 import { trackEvent } from "@/lib/analytics";
 import type { CityPageArea } from "@/lib/city-page-roasters";
 import { ALL_AREAS_ID } from "@/lib/metro-areas";
