@@ -77,12 +77,15 @@ export function trackRoasterClick({
   roasterName,
   url,
   productName,
+  city,
 }: {
   linkType: "buy" | "maps" | "site";
   list: "bags" | "leftover" | "directory";
   roasterName: string;
   url: string;
   productName?: string;
+  /** City of the page itself; defaults to the city the visitor picked. */
+  city?: string;
 }) {
   trackEvent("roaster_click", {
     link_type: linkType,
@@ -90,6 +93,7 @@ export function trackRoasterClick({
     roaster_name: roasterName,
     product_name: productName,
     link_url: url,
+    ...(city ? { city } : {}),
   });
 }
 

@@ -26,14 +26,16 @@ export default function CityRoasters({
     }
     reportedView.current = true;
     const roasters = areas.flatMap((area) => area.roasters);
+    // Report this page's city: visitors from search have no saved city.
     trackEvent("local_directory_viewed", {
+      city: city.name,
       roaster_count: roasters.length,
       bag_count: roasters.reduce((sum, shop) => sum + shop.bags.length, 0),
     });
-  }, [areas]);
+  }, [areas, city.name]);
 
   function startSurvey() {
-    trackEvent("directory_to_flavor");
+    trackEvent("directory_to_flavor", { city: city.name });
     // Visitors from search have not picked a city yet, so this page picks it.
     if (loadCity()?.id !== city.id) {
       saveCity(city);
@@ -64,7 +66,10 @@ export default function CityRoasters({
               value={areaId}
               onChange={(event) => {
                 setAreaId(event.target.value);
-                trackEvent("directory_filter", { area: event.target.value });
+                trackEvent("directory_filter", {
+                  city: city.name,
+                  area: event.target.value,
+                });
               }}
               className="w-full cursor-pointer appearance-none rounded-2xl border border-foreground/15 bg-white/70 px-5 py-3.5 pr-12 text-base text-foreground shadow-sm outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/30"
             >
@@ -94,7 +99,7 @@ export default function CityRoasters({
               <RoasterSection
                 key={roaster.id}
                 roaster={roaster}
-                cityLabel={city.label}
+                city={city}
               />
             ))}
           </div>

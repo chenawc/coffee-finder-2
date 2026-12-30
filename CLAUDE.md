@@ -54,7 +54,7 @@
 
 ## Analytics
 - GA4 is loaded at runtime via `/api/ga-id` (`app/google-analytics.tsx`, `app/ga-pageviews.tsx`). Watch out for double-counted page views.
-- Custom events are in `lib/analytics.ts` (begin_explore, city_selected, quiz_choice, match_started, taste_viewed, picks_viewed, roaster_click, show_more_bags, match_error, ...).
+- Custom events are in `lib/analytics.ts` (begin_explore, city_selected, quiz_choice, match_started, taste_viewed, picks_viewed, roaster_click, show_more_bags, match_error, ...). City pages pass their own `city` so events are right for visitors from search, who have no saved city.
 - The Google Ads conversion `conversion_event_outbound_click` fires on picks-page buy and roaster buttons, with delayed navigation.
 
 ## Design & UI Aesthetics

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import { trackAdsOutboundClick, trackRoasterClick } from "@/lib/analytics";
-import type { CoffeeRecommendation, LocalDirectoryRoaster } from "@/lib/types";
+import type { City, CoffeeRecommendation, LocalDirectoryRoaster } from "@/lib/types";
 
 function buyLabel(source: CoffeeRecommendation["source"]) {
   if (source === "in_store") {
@@ -33,7 +33,13 @@ function plainText(value: string) {
   return value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function BagCard({ rec }: { rec: CoffeeRecommendation }) {
+function BagCard({
+  rec,
+  cityName,
+}: {
+  rec: CoffeeRecommendation;
+  cityName: string;
+}) {
   const [imageFailed, setImageFailed] = useState(false);
   const showImage = rec.imageUrl && !imageFailed;
 
@@ -83,6 +89,7 @@ function BagCard({ rec }: { rec: CoffeeRecommendation }) {
                 roasterName: rec.roasterName,
                 productName: rec.productName,
                 url: rec.buyUrl,
+                city: cityName,
               }),
             )
           }
@@ -97,16 +104,16 @@ function BagCard({ rec }: { rec: CoffeeRecommendation }) {
 
 export default function RoasterSection({
   roaster,
-  cityLabel,
+  city,
 }: {
   roaster: LocalDirectoryRoaster;
-  cityLabel: string | null;
+  city: City;
 }) {
   const websiteUrl =
     roaster.websiteUrl ||
     roaster.bags.find((bag) => bag.websiteUrl)?.websiteUrl ||
     null;
-  const mapsHref = mapsUrl(roaster.roasterName, roaster.location, cityLabel);
+  const mapsHref = mapsUrl(roaster.roasterName, roaster.location, city.label);
   const locationLabel = [
     roaster.location,
     roaster.distanceMiles != null
@@ -135,6 +142,7 @@ export default function RoasterSection({
                 list: "directory",
                 roasterName: roaster.roasterName,
                 url: websiteUrl,
+                city: city.name,
               })
             }
             className="block underline decoration-terracotta/40 underline-offset-4 transition-colors hover:text-terracotta hover:decoration-terracotta"
@@ -156,6 +164,7 @@ export default function RoasterSection({
                   list: "directory",
                   roasterName: roaster.roasterName,
                   url: mapsHref,
+                  city: city.name,
                 }),
               )
             }
@@ -167,7 +176,7 @@ export default function RoasterSection({
       </div>
       <div className="mt-4 flex gap-4 overflow-x-auto px-6 pb-3 [scrollbar-width:thin] snap-x snap-mandatory">
         {roaster.bags.map((bag) => (
-          <BagCard key={bag.id} rec={bag} />
+          <BagCard key={bag.id} rec={bag} cityName={city.name} />
         ))}
       </div>
     </section>
