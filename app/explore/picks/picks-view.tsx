@@ -8,6 +8,7 @@ import {
   trackEvent,
   trackRoasterClick,
 } from "@/lib/analytics";
+import { directoryPath } from "@/lib/city-pages";
 import { limitBagsPerRoaster } from "@/lib/bag-limits";
 import {
   getMatchJobState,
@@ -546,7 +547,7 @@ export default function PicksView() {
           {error || "we lost ur bags. wanna start over?"}
         </p>
         <Link
-          href="/explore/roasters"
+          href={directoryPath(loadCity())}
           onClick={() => trackEvent("picks_to_directory")}
           className="mt-8 rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
         >
@@ -633,7 +634,7 @@ export default function PicksView() {
         </section>
       ) : null}
       <Link
-        href="/explore/roasters"
+        href={directoryPath(loadCity())}
         onClick={() => trackEvent("picks_to_directory")}
         className="mt-16 cursor-pointer rounded-full border border-[#2c1810]/10 bg-[#f3e6d4] px-8 py-3 font-sans text-base font-semibold text-foreground shadow-sm transition-colors hover:bg-[#ead9c4]"
       >

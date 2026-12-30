@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
+import { directoryPath } from "@/lib/city-pages";
 import { isAllowedCity } from "@/lib/allowed-cities";
 import { startMatchJob, subscribeMatchJob } from "@/lib/match-job";
 import { MATCH_PROGRESS_STEPS } from "@/lib/match-progress";
@@ -76,7 +77,7 @@ export default function MatchingWait() {
           </p>
           {loadCity() ? (
             <Link
-              href="/explore/roasters"
+              href={directoryPath(loadCity())}
               onClick={() => trackEvent("match_error_to_directory")}
               className="rounded-full bg-terracotta px-8 py-3 font-sans text-base font-semibold text-cream shadow-sm transition-colors hover:bg-terracotta-hover"
             >

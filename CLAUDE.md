@@ -7,7 +7,7 @@
 
 ## Hosting & Deployment
 - Code: GitHub `chenawc/coffee-finder-2`, branch `main`. Railway auto-deploys every push to `main` (service `coffee-finder-2`, environment `production`), so pushing = shipping to production.
-- Domain: managed in Cloudflare. `www.bunnybeanz.com` points at the Railway service. As of Dec 11, 2026, the bare `bunnybeanz.com` has no DNS record and does not resolve.
+- Domain: managed in Cloudflare. `www.bunnybeanz.com` points at the Railway service. The bare `bunnybeanz.com` redirects (301) to `www` through a Cloudflare Redirect Rule, using a proxied placeholder `A` record (set up Dec 23, 2026).
 - Deploy check: https://www.bunnybeanz.com/test shows the live commit SHA (`app/test/page.tsx`, hidden from search engines).
 - Railway variables: `GEMINI_API_KEY`, `CRON_SECRET`, `UNLIMITED_IPS`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`, and `CACHE_DIR=/data` (confirmed set Dec 8, 2026) with a persistent Railway volume mounted at `/data` so caches survive deploys.
 - GitHub Action `.github/workflows/precompute.yml` (monthly, 1st of the month 08:00 UTC, also manual) calls `POST /api/precompute` using repo secrets `PRECOMPUTE_URL` and `CRON_SECRET`. `CRON_SECRET` must match on GitHub and Railway.
@@ -26,6 +26,9 @@
 4. `/explore/taste`: Gemini's taste summary + coffee attributes.
 5. `/explore/picks`: "ooo we got u" header with taste chips, "bags we dug up for u" (3 bags, expandable to 10), "more nearby roasters" h-scroll, and a "see all local roasters" button at the bottom.
 6. `/explore/roasters`: directory of all local roasters with Shopify bags, neighborhood-group filter (`lib/metro-areas.ts`), sticky slim footer bar with "explore my flavor palette".
+7. `/los-angeles` (`app/[city]/`): public, server-rendered city page for search engines. Roasters grouped by neighborhood, no survey or saved city needed. Cities are listed in `CITY_PAGES` (`lib/city-pages.ts`); adding an entry there also updates the home page link, `app/sitemap.ts`, and every "see all local roasters" link. Cities without an entry still use `/explore/roasters`. Plan: add SF and NYC, then retire `/explore/roasters`.
+   - City pages hide subscriptions, wholesale and green coffee (`lib/city-page-roasters.ts`) and only show bags whose shop name really matches the roaster (`lib/seller-match.ts`). The survey and old directory still use the looser `namesSimilar`.
+   - If saved data is missing, the page returns a temporary error after 10 seconds while the list keeps loading in the background.
 - Survey answers and results are kept in browser localStorage (`lib/storage.ts`).
 
 ## Matching Pipeline (server)
